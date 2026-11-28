@@ -1,14 +1,19 @@
 @import "tailwindcss";
 
-/* boa — warm paper, deep ink, saffron for "needs you", teal for "working". */
+/* boa: crisp neutrals, lime for the main action, saffron for "needs you", teal for "working". */
 :root {
-  --paper: #f7f5f0;
+  --paper: #f5f4ef;
   --panel: #ffffff;
-  --ink: #1b1a17;
-  --ink-2: #57534e;
-  --ink-3: #8a857d;
-  --line: #e7e3da;
-  --line-2: #d9d4c8;
+  --ink: #111110;
+  --ink-2: #4b4943;
+  --ink-3: #8b877d;
+  --line: #e7e4dc;
+  --line-2: #d6d2c6;
+  --lime: #c6f24e;
+  --lime-ink: #1f2b00;
+  --violet: #5b47f5;
+  --violet-soft: #eeebff;
+  --night: #0b0b0c;
   --saffron: #e8771b;
   --saffron-soft: #fdf0e3;
   --teal: #0f8b8d;
@@ -37,6 +42,12 @@
   --color-rose: var(--rose);
   --color-rose-soft: var(--rose-soft);
   --color-indigo: var(--indigo);
+  --color-lime: var(--lime);
+  --color-lime-ink: var(--lime-ink);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-night: var(--night);
+  --font-serif: var(--font-serif);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-display: var(--font-display);
@@ -51,6 +62,28 @@ body {
 body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
+
+h1, h2, h3 { letter-spacing: -0.035em; }
+[style*="--font-display"] { font-weight: 600; letter-spacing: -0.035em; }
+.font-display { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.04em; }
+.font-serif-i { font-family: var(--font-serif); font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
+.mono-label { font-family: var(--font-geist-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* landing */
+.grid-lines { background-image: linear-gradient(var(--grid-c, rgba(255,255,255,0.06)) 1px, transparent 1px), linear-gradient(90deg, var(--grid-c, rgba(255,255,255,0.06)) 1px, transparent 1px); background-size: 56px 56px; }
+@keyframes blob-a { 0%,100% { transform: translate(-10%, -6%) scale(1); } 50% { transform: translate(8%, 6%) scale(1.15); } }
+@keyframes blob-b { 0%,100% { transform: translate(10%, 8%) scale(1.1); } 50% { transform: translate(-6%, -8%) scale(0.95); } }
+@keyframes blob-c { 0%,100% { transform: translate(0, 10%) scale(0.9); } 50% { transform: translate(-4%, -4%) scale(1.1); } }
+.blob-a { animation: blob-a 16s ease-in-out infinite; }
+.blob-b { animation: blob-b 20s ease-in-out infinite; }
+.blob-c { animation: blob-c 24s ease-in-out infinite; }
+@keyframes marquee-x { to { transform: translateX(-50%); } }
+.marquee { animation: marquee-x 40s linear infinite; }
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.reveal.in { opacity: 1; transform: none; }
+@keyframes ping-dot { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(2.6); opacity: 0; } }
+.ping::after { content: ""; position: absolute; inset: 0; border-radius: 9999px; background: inherit; animation: ping-dot 1.6s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .blob-a, .blob-b, .blob-c, .marquee { animation: none; } .reveal { opacity: 1; transform: none; } }
 
 .canvas-bg {
   background-color: var(--paper);

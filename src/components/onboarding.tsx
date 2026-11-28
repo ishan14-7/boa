@@ -31,7 +31,7 @@ export function Onboarding() {
   const params = useSearchParams();
   const [step, setStepRaw] = useState<Step>((params.get("step") as Step) ?? "intro");
   const [id, setId] = useState<string | null>(params.get("id"));
-  const [form, setForm] = useState({ name: "", controller: "", website: "", about: "", category: "" });
+  const [form, setForm] = useState({ name: "", controller: "", website: params.get("website") ?? "", about: "", category: "" });
   const [pack, setPack] = useState<string | null>(params.get("pack"));
   const setStep = (s: Step, newId = id) => {
     setStepRaw(s);

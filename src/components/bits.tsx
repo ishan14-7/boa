@@ -98,12 +98,12 @@ export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
-        <circle cx="12" cy="12" r="3.2" fill="var(--saffron)" />
+        <circle cx="12" cy="12" r="3.4" fill="var(--lime)" stroke="currentColor" strokeWidth="0.8" />
         {[0, 60, 120, 180, 240, 300].map((a) => (
-          <circle key={a} cx={(12 + 8 * Math.cos((a * Math.PI) / 180)).toFixed(2)} cy={(12 + 8 * Math.sin((a * Math.PI) / 180)).toFixed(2)} r="2.1" fill="var(--ink)" />
+          <circle key={a} cx={(12 + 8 * Math.cos((a * Math.PI) / 180)).toFixed(2)} cy={(12 + 8 * Math.sin((a * Math.PI) / 180)).toFixed(2)} r="2.1" fill="currentColor" />
         ))}
       </svg>
-      <span className="font-display text-[26px] leading-none tracking-tight" style={{ fontFamily: "var(--font-display)" }}>boa</span>
+      <span className="font-display text-[24px] leading-none">boa</span>
     </span>
   );
 }

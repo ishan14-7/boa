@@ -83,7 +83,7 @@ export function Office({ snap, handoffs, toast, selectedAgent, onAgent, onOpen, 
   return (
     <div className="relative h-full">
       <div className="scroll-thin h-full overflow-y-auto canvas-bg">
-        <div ref={floor} className="relative mx-auto max-w-5xl px-4 pb-24 pt-4 md:px-6">
+        <div ref={floor} className="relative mx-auto max-w-6xl px-4 pb-24 pt-4 md:px-6">
           {/* status line */}
           <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-2">
             <span className="flex items-center gap-1.5 rounded-full border border-line bg-panel px-2.5 py-1 text-[12px]">
@@ -133,7 +133,7 @@ export function Office({ snap, handoffs, toast, selectedAgent, onAgent, onOpen, 
               <div className="mb-2 flex items-center gap-2 px-1 text-[11.5px] font-medium uppercase tracking-wide text-ink-3">
                 {g.name} <span className="h-px flex-1 bg-line" />
               </div>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))]">
                 {g.agents.map((a) => (
                   <Desk
                     key={a.id}

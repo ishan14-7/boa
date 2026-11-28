@@ -63,13 +63,13 @@ export function Workspace({ id }: { id: string }) {
               {companies.map((c) => (
                 <Link key={c.id} href={`/c/${c.id}`} className={cn("block rounded-lg px-3 py-2 text-sm hover:bg-paper", c.id === id && "font-medium")} onClick={() => setMenu(false)}>{c.name}</Link>
               ))}
-              <Link href="/onboard" className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-saffron hover:bg-paper"><Plus className="h-4 w-4" /> Onboard a company</Link>
+              <Link href="/onboard" className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-violet hover:bg-paper"><Plus className="h-4 w-4" /> Onboard a company</Link>
             </div>
           )}
         </div>
         <nav className="ml-2 hidden items-center gap-1 md:flex">
           {TABS.map((t) => (
-            <button key={t.key} onClick={() => setTab(t.key)} className={cn("flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm", tab === t.key ? "bg-paper font-medium text-ink" : "text-ink-2 hover:text-ink")}>
+            <button key={t.key} onClick={() => setTab(t.key)} className={cn("flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition", tab === t.key ? "bg-ink font-medium text-white" : "text-ink-2 hover:bg-paper hover:text-ink")}>
               <t.icon className="h-4 w-4" /> <span className={cn(tab !== t.key && "hidden lg:inline")}>{t.label}</span>
               {t.key === "rules" && snap.policies.some((p) => p.status === "PROPOSED") && <span className="h-1.5 w-1.5 rounded-full bg-saffron" />}
             </button>
