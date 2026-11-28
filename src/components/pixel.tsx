@@ -64,12 +64,24 @@ const PROP: Record<string, [number, number, number, number, string][]> = {
   paper: [[10, 10, 4, 4, "#ffffff"], [10, 10, 4, 1, "#e88b1a"], [11, 12, 2, 1, "#98a2b3"]],
 };
 
-function lookFor(id: string): Look {
+const HAIRS = Object.keys(HAIR) as (keyof typeof HAIR)[];
+const PROPS = Object.keys(PROP).filter((p) => p !== "paper") as (keyof typeof PROP)[];
+const HAIR_COLORS = ["#2b1d16", "#1f1410", "#3a2a20", "#6b3f1f", "#22160f", "#d0d5dd"];
+
+function darker(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (c: number) => Math.max(0, Math.round(c * 0.8));
+  return `#${((f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, "0")}`;
+}
+
+/** Known roles have a fixed look; any other role gets a stable one from its id, in its own colour. */
+function lookFor(id: string, color?: string): Look {
   if (LOOKS[id]) return LOOKS[id];
-  const keys = Object.keys(LOOKS).filter((k) => k !== "you");
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0;
-  return LOOKS[keys[Math.abs(h) % keys.length]];
+  h = Math.abs(h);
+  const shirt = color ?? "#667085";
+  return { hair: HAIRS[h % HAIRS.length], shirt, shirt2: darker(shirt), prop: PROPS[(h >> 3) % PROPS.length], skin: SKIN[(h >> 5) % SKIN.length], hairColor: HAIR_COLORS[(h >> 7) % HAIR_COLORS.length] };
 }
 
 function rects(look: Look, holding?: keyof typeof PROP) {
@@ -97,8 +109,8 @@ function rects(look: Look, holding?: keyof typeof PROP) {
 }
 
 /** Raw SVG group, 16×16 units, for use inside another SVG (e.g. an edge). */
-export function PixelGroup({ role, holding, scale = 1 }: { role: string; holding?: keyof typeof PROP; scale?: number }) {
-  const { out, extra } = rects(lookFor(role), holding);
+export function PixelGroup({ role, holding, scale = 1, color }: { role: string; holding?: keyof typeof PROP; scale?: number; color?: string }) {
+  const { out, extra } = rects(lookFor(role, color), holding);
   return (
     <g transform={`scale(${scale})`} shapeRendering="crispEdges">
       {out.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.c} />)}
@@ -110,13 +122,13 @@ export function PixelGroup({ role, holding, scale = 1 }: { role: string; holding
 export type PixelMood = "idle" | "working" | "waiting" | "walking" | "cheer" | "nod";
 
 /** A pixel employee. `mood` picks the animation. */
-export function Pixel({ role, size = 48, mood = "idle", holding, className, title }: { role: string; size?: number; mood?: PixelMood; holding?: keyof typeof PROP; className?: string; title?: string }) {
+export function Pixel({ role, size = 48, mood = "idle", holding, className, title, color }: { role: string; size?: number; mood?: PixelMood; holding?: keyof typeof PROP; className?: string; title?: string; color?: string }) {
   return (
     <svg viewBox="0 0 16 16" width={size} height={size} className={`px-${mood} ${className ?? ""}`} style={{ imageRendering: "pixelated" }} aria-label={title} role="img">
       {title && <title>{title}</title>}
       <ellipse cx="8" cy="15.6" rx="4.5" ry="0.6" fill="rgba(0,0,0,.12)" />
       <g className="px-body">
-        <PixelGroup role={role} holding={holding} />
+        <PixelGroup role={role} holding={holding} color={color} />
       </g>
     </svg>
   );

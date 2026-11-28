@@ -5,6 +5,7 @@ import { snapshot, workItemDetail } from "@/server/queries";
 import { inr, inrShort } from "@/lib/format";
 import { books } from "@/server/books";
 import { financeBrief } from "@/server/finance-context";
+import { archetype } from "@/server/archetypes";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const POST = handle<{ id: string }>(async (req, { id }) => {
@@ -14,15 +15,25 @@ export const POST = handle<{ id: string }>(async (req, { id }) => {
   await run("INSERT INTO messages (company_id, scope, role, author, content, created_at) VALUES (?,?,?,?,?,?)", id, scope, "user", snap.company.controller, question, now());
 
   let context: any;
-  let author = "Controls Lead";
+  // route the question to the teammate whose job it is
+  const words = new Set(question.toLowerCase().match(/[a-z0-9&-]+/g) ?? []);
+  const scored = snap.agents
+    .map((a) => ({ a, n: (archetype(a.archetype)?.keywords ?? []).filter((k) => words.has(k)).length }))
+    .sort((x, y) => y.n - x.n);
+  const routed = scored[0]?.n ? scored[0].a : snap.agents.find((a) => a.archetype === "controls_lead") ?? snap.agents[0];
+  let author = routed?.name ?? "Controls Lead";
+  let agentId = routed?.id ?? null;
   if (workItemId) {
     const d = (await workItemDetail(id, workItemId))!;
     const lastAgent = [...d.steps].reverse().find((s: any) => s.agent_name);
     author = lastAgent?.agent_name ?? author;
+    agentId = lastAgent?.agent_id ?? agentId;
     context = { case: d.title, kind: d.kindLabel, status: d.status, finding: d.state.finding, decision: d.state.decision, steps: d.steps.map((s: any) => ({ by: s.agent_name ?? "You", title: s.title, summary: s.summary })) };
   } else {
     context = {
       company: snap.company.name,
+      you: routed ? { name: routed.name, job: routed.role, standingDuty: archetype(routed.archetype)?.duty } : undefined,
+      team: snap.agents.map((a) => ({ name: a.name, job: a.role, status: a.status })),
       profile: snap.company.profile.summary,
       openCases: snap.workItems.filter((w) => w.status !== "DONE").map((w) => ({ id: w.id, title: w.title, kind: w.kindLabel, status: w.status, atStake: w.impact, headline: w.headline })),
       doneCases: snap.workItems.filter((w) => w.status === "DONE").map((w) => ({ id: w.id, title: w.title, resolution: w.resolution, impact: w.impact, headline: w.headline })),
@@ -40,8 +51,8 @@ export const POST = handle<{ id: string }>(async (req, { id }) => {
     { maxTokens: 450 },
   );
   const text = answer ?? fallback(question, { ...context, booksRaw: workItemId ? null : await books(id, snap.company.profile) }, workItemId);
-  await run("INSERT INTO messages (company_id, scope, role, author, content, created_at) VALUES (?,?,?,?,?,?)", id, scope, "agent", author, text, now());
-  return { author, answer: text };
+  await run("INSERT INTO messages (company_id, scope, role, author, content, meta, created_at) VALUES (?,?,?,?,?,?,?)", id, scope, "agent", author, text, JSON.stringify({ agentId }), now());
+  return { author, agentId, answer: text };
 });
 
 function fallback(q: string, ctx: any, wi?: string) {

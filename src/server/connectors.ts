@@ -3,8 +3,8 @@ import Papa from "papaparse";
 import { z } from "zod";
 import { audit } from "./audit";
 import { emit } from "./bus";
-import { all as allRows, get, j, now, run } from "./db";
-import { CANONICAL, upsertRecord } from "./domain/records";
+import { all as allRows, batch, get, j, now, run, type Stmt } from "./db";
+import { CANONICAL, upsertRecord, upsertStmts } from "./domain/records";
 import { json } from "./llm";
 
 export type Table = { name: string; columns: string[]; rows: Record<string, any>[]; total: number };
@@ -322,6 +322,8 @@ export async function importTable(companyId: string, sourceId: string, t: Table,
       continue;
     }
     seen.add(ext);
+    data._file = t.name;
+    data._row = i + 2; // spreadsheet row, counting the header
     const prev = await get<{ data: string; source_id: string }>("SELECT data, source_id FROM records WHERE company_id = ? AND kind = ? AND ext_id = ?", companyId, m.kind, ext);
     if (prev && prev.source_id !== sourceId) {
       const pd = j<any>(prev.data, {});
@@ -356,6 +358,26 @@ export async function ingest(companyId: string, source: { type: string; name: st
   await audit(companyId, `${companyId}:steward`, "map_source", id, { name: source.name, tables: profiles.map((p) => ({ table: p.table, kind: p.mapping.kind, imported: p.imported })) });
   await emit(companyId, { type: "changed" });
   return { id, name: source.name, type: source.type, profiles, text: text?.slice(0, 600) };
+}
+
+/** Ingest rows that are already canonical (sample exports): one batch, no mapping step. */
+export async function ingestRecords(companyId: string, source: { type: string; name: string; detail?: string }, groups: { kind: string; table: string; rows: Record<string, any>[] }[]) {
+  const id = `${companyId}:src-${Math.random().toString(36).slice(2, 7)}`;
+  const stmts: Stmt[] = [["INSERT INTO sources (id, company_id, type, name, meta, status, created_at) VALUES (?,?,?,?,?,?,?)", id, companyId, source.type, source.name, "{}", "profiling", now()]];
+  const profiles: Profile[] = [];
+  for (const g of groups) {
+    const key = CANONICAL[g.kind].key;
+    g.rows.forEach((r, i) => stmts.push(...upsertStmts(companyId, id, g.kind, String(r[key]), { ...r, _file: g.table, _row: i + 2 })));
+    const columns = Object.keys(g.rows[0] ?? {});
+    profiles.push({ table: g.table, rows: g.rows.length, columns, sample: g.rows.slice(0, 2), mapping: { kind: g.kind, fieldMap: Object.fromEntries(columns.map((c) => [c, c])), confidence: 1, by: "native" }, issues: [], imported: g.rows.length });
+  }
+  const total = profiles.reduce((a, p) => a + p.imported, 0);
+  stmts.push(["UPDATE sources SET status = 'synced', record_count = ?, meta = ? WHERE id = ?", total, JSON.stringify({ detail: source.detail ?? "", profiles }), id]);
+  await batch(stmts);
+  await graphFromData(companyId, id, source.name, profiles);
+  await audit(companyId, `${companyId}:steward`, "map_source", id, { name: source.name, tables: profiles.map((p) => ({ table: p.table, kind: p.mapping.kind, imported: p.imported })) });
+  await emit(companyId, { type: "changed" });
+  return { id, name: source.name, type: source.type, profiles };
 }
 
 /* ------------------------------------------------------------------ data → knowledge graph */

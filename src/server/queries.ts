@@ -5,14 +5,16 @@ import { llmLabel } from "./llm";
 import type { WorkItem } from "./runtime";
 import { ensureSeeded } from "./sim/seed";
 import { companySeed } from "./sim/companies";
+import { genericScenarios } from "./sim/generic";
 
 export async function boot() {
   await ensureSeeded();
 }
 
-export async function companies() {
+export async function companies(owner: string) {
   return all<any>(
-    "SELECT c.id, c.name, c.tagline, c.industry, c.simulated, c.onboarded, c.created_at, (SELECT COUNT(*) FROM agents a WHERE a.company_id = c.id AND a.approved = 1) agents, (SELECT COUNT(*) FROM work_items w WHERE w.company_id = c.id AND w.status != 'DONE') open FROM companies c ORDER BY c.created_at",
+    "SELECT c.id, c.name, c.tagline, c.industry, c.category, c.simulated, c.onboarded, c.created_at, (SELECT COUNT(*) FROM agents a WHERE a.company_id = c.id AND a.approved = 1) agents, (SELECT COUNT(*) FROM work_items w WHERE w.company_id = c.id AND w.status != 'DONE') open FROM companies c WHERE c.simulated = 1 OR c.owner = ? ORDER BY c.created_at",
+    owner,
   );
 }
 
@@ -50,6 +52,8 @@ export async function snapshot(companyId: string) {
       reason: a.reason,
       color: a.color,
       icon: archetype(a.archetype)?.icon ?? "Bot",
+      group: archetype(a.archetype)?.group ?? "Core",
+      duty: archetype(a.archetype)?.duty ?? "",
       tools: j<string[]>(a.tools, []),
       status: working ? "working" : waiting.length ? "waiting" : queued ? "queued" : "idle",
       current: working ? { workItemId: working.id, title: working.title } : waiting[0] ? { workItemId: waiting[0].id, title: waiting[0].title } : null,
@@ -65,7 +69,7 @@ export async function snapshot(companyId: string) {
   const protectedAmt = done.filter((w) => resolution(w) === "executed").reduce((a, w) => a + w.impact, 0);
   const seed = companySeed(companyId);
   return {
-    company: { id: company.id, name: company.name, tagline: company.tagline, industry: company.industry, controller: company.controller, simulated: !!company.simulated, onboarded: !!company.onboarded, profile },
+    company: { id: company.id, category: company.category as string | null, name: company.name, tagline: company.tagline, industry: company.industry, controller: company.controller, simulated: !!company.simulated, onboarded: !!company.onboarded, profile },
     llm: llmLabel(),
     agents,
     workItems: items.map((w) => ({
@@ -78,7 +82,7 @@ export async function snapshot(companyId: string) {
     links,
     feeds,
     sources,
-    scenarios: (seed?.scenarios ?? []).map((s) => ({ id: s.id, title: s.title, description: s.description })),
+    scenarios: (seed?.scenarios ?? genericScenarios(company.category)).map((s) => ({ id: s.id, title: s.title, description: s.description })),
     stats: {
       protected: protectedAmt,
       open: items.filter((w) => w.status !== "DONE").length,

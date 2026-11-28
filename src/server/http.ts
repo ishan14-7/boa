@@ -1,5 +1,6 @@
 import { Denied } from "./gateway";
 import { boot } from "./queries";
+import { canSee } from "./session";
 
 export type Ctx<P extends Record<string, string>> = { params: Promise<P> };
 
@@ -8,6 +9,7 @@ export function handle<P extends Record<string, string>>(fn: (req: Request, p: P
     try {
       await boot();
       const p = await ctx.params;
+      if (p && typeof p.id === "string" && !(await canSee(p.id))) return notFound();
       const out = await fn(req, p);
       if (out instanceof Response) return out;
       return Response.json(out ?? { ok: true });

@@ -136,6 +136,12 @@ async function decide(companyId: string, wi: WorkItem, finding: Finding): Promis
   if (finding.clean) return { mode: "close_clean", why: "All sources agree.", finding };
   let f = finding;
   const pols = await approvedPolicies(companyId, wi.kind);
+  // "always ask" rules win over every auto-rule
+  const ask = pols.find((pol) => pol.p.mode === "always_ask" && (!pol.p.value || finding.impact > pol.p.value));
+  if (ask) return { mode: "ask", policy: ask, why: `${ask.id} (“${ask.title}”) says a person decides${ask.p.value ? ` above ${inr(ask.p.value)}` : ""}.`, finding };
+  // tolerance rules (accept, grace) before act-alone rules: small differences are accepted, not settled
+  const rank = (m: string) => (m === "grace_pct" ? 0 : m === "accept_below" ? 1 : 2);
+  pols.sort((a, b) => rank(a.p.mode) - rank(b.p.mode));
   for (const pol of pols) {
     const p = pol.p;
     if (p.mode === "grace_pct" && wi.kind === "scheme_claim") {
@@ -524,3 +530,24 @@ async function runFeeds(companyId: string, t: number) {
 }
 
 export type { Rec };
+
+/** A rule you write yourself (from the library or the builder) is in force at once. */
+export async function createPolicy(companyId: string, r: { title: string; kind: string; mode: string; value?: number; bullets?: string[]; template?: string }) {
+  const MODES = ["accept_below", "auto_execute_below", "grace_pct", "always_ask", "note"];
+  if (!MODES.includes(r.mode)) throw new Error("Unknown rule type");
+  if (!r.title?.trim()) throw new Error("Give the rule a title");
+  if (["accept_below", "auto_execute_below", "grace_pct"].includes(r.mode) && !(Number(r.value) > 0)) throw new Error("Set an amount for this rule");
+  const bullets = (r.bullets ?? []).map((b) => b.trim()).filter(Boolean).slice(0, 12);
+  const n = (await get<{ n: number }>("SELECT COUNT(*) n FROM policies WHERE company_id = ?", companyId))!.n;
+  const id = `POL-${String(n + 1).padStart(3, "0")}`;
+  const key = r.template ? `lib:${r.template}` : `you:${id}`;
+  if (r.template && (await get("SELECT id FROM policies WHERE company_id = ? AND key = ? AND status = 'APPROVED'", companyId, key))) throw new Error("That rule is already in your rulebook");
+  await authorize(companyId, human(), "approve", id, { policy: id });
+  await run(
+    "INSERT INTO policies (id, company_id, key, kind, title, description, params, status, origin, evidence, proposed_by, decided_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    id, companyId, key, r.kind || "*", r.title.trim(), bullets.join(" · "), JSON.stringify({ mode: r.mode, value: r.value ? Number(r.value) : undefined, bullets }), "APPROVED", r.template ? "library" : "you",
+    JSON.stringify(bullets.map((b) => ({ note: b }))), "human:controller", "human:controller", now(),
+  );
+  await emit(companyId, { type: "changed" });
+  return id;
+}

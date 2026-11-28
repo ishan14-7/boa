@@ -5,15 +5,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BookCheck, ChevronDown, Cpu, Inbox, KanbanSquare, Loader2, Network, Plus, RotateCcw, ShieldCheck, Workflow } from "lucide-react";
 import { Logo } from "@/components/bits";
-import { AgentCanvas } from "@/components/canvas/agent-canvas";
+import { Office } from "@/components/canvas/office";
 import { CasePanel } from "@/components/case-panel";
-import { Sidebar } from "@/components/sidebar";
-import { AgentPanel, Audit, Board, KnowledgeGraph, Rules, SimulateDialog } from "@/components/views";
+import { CommandPanel } from "@/components/command-panel";
+import { AgentPanel, Audit, Board, KnowledgeGraph, Rules } from "@/components/views";
 import { api, useCompany } from "@/lib/client";
 import { cn } from "@/lib/format";
 
 const TABS = [
-  { key: "canvas", label: "Canvas", icon: Workflow },
+  { key: "canvas", label: "Agents", icon: Workflow },
   { key: "graph", label: "Knowledge graph", icon: Network },
   { key: "board", label: "Board", icon: KanbanSquare },
   { key: "rules", label: "Rulebook", icon: BookCheck },
@@ -23,7 +23,7 @@ const TABS = [
 /** Phones get a bottom bar; "Inbox" is the sidebar as its own screen. */
 const MOBILE_TABS = [
   { key: "canvas", label: "Agents", icon: Workflow },
-  { key: "inbox", label: "Inbox", icon: Inbox },
+  { key: "inbox", label: "Command", icon: Inbox },
   { key: "board", label: "Board", icon: KanbanSquare },
   { key: "graph", label: "Graph", icon: Network },
   { key: "rules", label: "Rules", icon: BookCheck },
@@ -37,7 +37,6 @@ export function Workspace({ id }: { id: string }) {
   const tab = params.get("tab") ?? "canvas";
   const [panel, setPanel] = useState<{ kind: "case" | "agent"; id: string } | null>(null);
   const [rule, setRule] = useState<string | null>(null);
-  const [sim, setSim] = useState(false);
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
   const [menu, setMenu] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -95,15 +94,13 @@ export function Workspace({ id }: { id: string }) {
               <RotateCcw className={cn("h-4 w-4", resetting && "animate-spin")} /> <span className="hidden whitespace-nowrap lg:inline">Reset demo</span>
             </button>
           )}
-          <button onClick={() => setSim(true)} aria-label="Simulate event" className="flex items-center gap-1.5 rounded-lg bg-ink px-2.5 py-1.5 text-sm font-medium text-white hover:bg-ink/90 md:px-3">
-            <Plus className="h-4 w-4" /> <span className="hidden whitespace-nowrap sm:inline">Simulate<span className="hidden lg:inline"> event</span></span>
-          </button>
+
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
         <main className="min-w-0 flex-1">
           {(tab === "canvas" || tab === "inbox") && (
-            <AgentCanvas
+            <Office
               snap={snap}
               handoffs={handoffs}
               toast={toast}
@@ -124,7 +121,7 @@ export function Workspace({ id }: { id: string }) {
         </main>
         <aside
           className={cn(
-            "shrink-0 bg-panel md:static md:z-auto md:block md:w-[340px] md:border-l md:border-line xl:w-[400px]",
+            "shrink-0 bg-panel md:static md:z-auto md:block md:w-[380px] md:border-l md:border-line xl:w-[440px]",
             panel || tab === "inbox" ? "fixed inset-x-0 bottom-16 top-14 z-40 overflow-hidden md:inset-auto" : "hidden",
           )}
         >
@@ -133,7 +130,7 @@ export function Workspace({ id }: { id: string }) {
           ) : panel?.kind === "agent" ? (
             <AgentPanel snap={snap} id={panel.id} onBack={() => setPanel(null)} onOpen={open} />
           ) : (
-            <Sidebar
+            <CommandPanel
               snap={snap}
               onOpen={open}
               onRule={(r) => {
@@ -165,7 +162,6 @@ export function Workspace({ id }: { id: string }) {
           );
         })}
       </nav>
-      {sim && <SimulateDialog snap={snap} onClose={() => setSim(false)} />}
     </div>
   );
 }

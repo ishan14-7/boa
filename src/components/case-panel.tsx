@@ -2,7 +2,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Check, FileText, Hash, Loader2, MessageSquareQuote, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, ExternalLink, FileSpreadsheet, FileText, Hash, Loader2, MessageSquareQuote, Scale, ShieldCheck, X } from "lucide-react";
 import { AgentAvatar, Dot, StatusChip, TONE } from "@/components/bits";
 import { Ask } from "@/components/sidebar";
 import { api, type Detail, type Snapshot } from "@/lib/client";
@@ -91,6 +91,8 @@ export function CasePanel({ snap, id, version, onBack }: { snap: Snapshot; id: s
             </div>
           </div>
         )}
+
+        <Trail companyId={snap.company.id} d={d} policies={snap.policies} />
 
         {pending && <ApprovalBox companyId={snap.company.id} approval={pending} onDone={load} />}
 
@@ -231,5 +233,93 @@ function ApprovalBox({ companyId, approval, onDone }: { companyId: string; appro
       </div>
       <div className="mt-2.5 text-[11px] text-ink-3">Agents can’t approve their own requests — the gateway enforces it. Your note becomes a precedent.</div>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ evidence trail */
+
+/**
+ * How the team got from your files to this conclusion, one hop at a time:
+ * the outcome, the rule that decided it, the clauses it relied on, and each
+ * record — down to the file and row it was read from.
+ */
+function Trail({ companyId, d, policies }: { companyId: string; d: Detail; policies: Snapshot["policies"] }) {
+  const f = d.state.finding;
+  const sources: any[] = d.state.sources ?? d.steps.find((s: any) => s.card === "sources")?.detail?.sources ?? [];
+  if (!f && !sources.length) return null;
+  const pol = d.state.decision?.policyId ? policies.find((p) => p.id === d.state.decision.policyId) : null;
+  const decided = d.state.resolution
+    ? { clean: "Closed: every source agrees", accepted: "Accepted under a rule", executed: "Acted on", rejected: "You said no" }[d.state.resolution as string] ?? d.state.resolution
+    : d.status === "NEEDS_YOU" ? "Waiting for your OK" : "Being checked";
+  return (
+    <div className="mx-5 mt-5">
+      <div className="mb-2 flex items-center gap-2 text-[13px] font-medium">Evidence trail <span className="text-[11.5px] font-normal text-ink-3">from conclusion back to your files</span></div>
+      <ol className="relative space-y-2 border-l-2 border-line pl-4">
+        <Hop icon={<Check className="h-3 w-3" />} tone="ink" title={decided} sub={f?.total ? `${f.total.label}: ${f.total.value}` : f?.headline} />
+        {(pol || d.state.decision?.why) && <Hop icon={<Scale className="h-3 w-3" />} tone="saffron" title={pol ? `${pol.id} · ${pol.title}` : "No rule covers this"} sub={d.state.decision?.why} />}
+        {f?.citations?.map((c: any) => <Hop key={c.id} icon={<FileText className="h-3 w-3" />} tone="indigo" title={`${c.id} · ${c.title}`} sub={`“${c.text}”${c.doc ? ` (in ${c.doc})` : ""}`} />)}
+        {sources.map((s, i) => <SourceHop key={i} companyId={companyId} s={s} />)}
+      </ol>
+    </div>
+  );
+}
+
+const HOP_TONE: Record<string, string> = { ink: "bg-ink text-white", saffron: "bg-saffron text-white", indigo: "bg-indigo text-white", teal: "bg-teal text-white", rose: "bg-rose text-white" };
+function Hop({ icon, tone, title, sub, children }: { icon: React.ReactNode; tone: string; title: string; sub?: string; children?: React.ReactNode }) {
+  return (
+    <li className="relative">
+      <span className={cn("absolute -left-[25px] top-0.5 grid h-4 w-4 place-items-center rounded-full", HOP_TONE[tone])}>{icon}</span>
+      <div className="text-[12.5px] font-medium leading-snug">{title}</div>
+      {sub && <div className="text-[12px] leading-snug text-ink-2">{sub}</div>}
+      {children}
+    </li>
+  );
+}
+
+function SourceHop({ companyId, s }: { companyId: string; s: any }) {
+  const [open, setOpen] = useState(false);
+  const [t, setT] = useState<any>(null);
+  const toggle = async () => {
+    setOpen((o) => !o);
+    if (!t && !s.missing) setT(await api<any>(`/api/c/${companyId}/trail?kind=${encodeURIComponent(s.kind)}&ext=${encodeURIComponent(s.ext ?? "")}`).catch(() => ({ found: false })));
+  };
+  return (
+    <Hop icon={<FileSpreadsheet className="h-3 w-3" />} tone={s.missing ? "rose" : "teal"} title={`${s.label}${s.missing ? " — not found" : ""}`} sub={s.summary}>
+      {!s.missing && (
+        <button onClick={toggle} className="mt-0.5 flex items-center gap-1 text-[11.5px] text-ink-3 hover:text-ink">
+          <ChevronRight className={cn("h-3 w-3 transition", open && "rotate-90")} /> {s.from} · {s.ext}
+        </button>
+      )}
+      {open && (
+        <div className="fade-up mt-1.5 rounded-xl border border-line bg-paper/60 p-2.5">
+          {!t ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-3" />
+          ) : !t.found ? (
+            <div className="text-[11.5px] text-ink-3">This came from several records ({s.ext}); open the source to see them.</div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+                <span className="rounded bg-panel px-1.5 py-0.5 font-medium">{t.source?.name ?? s.from}</span>
+                {t.file && <span className="text-ink-3">›</span>}
+                {t.file && <span className="rounded bg-panel px-1.5 py-0.5 font-mono">{t.file.file}{t.file.row ? ` · row ${t.file.row}` : ""}</span>}
+                {t.file?.url && <a href={t.file.url} target="_blank" className="flex items-center gap-0.5 text-teal hover:underline">open file <ExternalLink className="h-3 w-3" /></a>}
+              </div>
+              {t.file?.line && <pre className="mt-1.5 overflow-x-auto whitespace-pre rounded bg-panel px-2 py-1 font-mono text-[10.5px] text-ink-2">{t.file.header ? `${t.file.header}\n` : ""}{t.file.line}</pre>}
+              <table className="mt-1.5 w-full text-[11.5px]">
+                <tbody>
+                  {Object.entries(t.fields).filter(([, v]) => typeof v !== "object").slice(0, 12).map(([k, v]) => (
+                    <tr key={k} className="border-t border-line/70">
+                      <td className="py-0.5 pr-2 font-mono text-[10.5px] text-ink-3">{k}</td>
+                      <td className="py-0.5 text-ink-2">{String(v)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {t.source?.detail && <div className="mt-1 text-[11px] text-ink-3">{t.source.detail}</div>}
+            </>
+          )}
+        </div>
+      )}
+    </Hop>
   );
 }

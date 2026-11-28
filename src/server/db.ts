@@ -115,6 +115,8 @@ async function open(): Promise<Client> {
   const c = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
   if (url.startsWith("file:")) await c.execute("PRAGMA busy_timeout = 5000");
   await c.executeMultiple(META + SCHEMA + EVENTS);
+  // columns added after the first deploy
+  for (const sql of ["ALTER TABLE companies ADD COLUMN owner TEXT", "ALTER TABLE companies ADD COLUMN category TEXT"]) await c.execute(sql).catch(() => {});
   return c;
 }
 

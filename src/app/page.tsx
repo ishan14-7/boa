@@ -3,6 +3,7 @@ import { ArrowRight, BookCheck, Eye, Hand, Network } from "lucide-react";
 import { Logo } from "@/components/bits";
 import { companies, boot } from "@/server/queries";
 import { ARCHETYPES } from "@/server/archetypes";
+import { workspace } from "@/server/session";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ const PILLARS = [
 
 export default async function Home() {
   await boot();
-  const list = await companies();
+  const list = await companies(await workspace());
   const demos = list.filter((c) => c.id === "sarvam" || c.id === "amul");
   const yours = list.filter((c) => c.id !== "sarvam" && c.id !== "amul" && c.onboarded);
   return (

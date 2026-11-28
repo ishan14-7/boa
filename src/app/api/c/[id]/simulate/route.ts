@@ -5,13 +5,23 @@ import { handle } from "@/server/http";
 import { json } from "@/server/llm";
 import { detect } from "@/server/runtime";
 import { companySeed } from "@/server/sim/companies";
+import { genericScenarios } from "@/server/sim/generic";
+import { get } from "@/server/db";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const POST = handle<{ id: string }>(async (req, { id }) => {
   const body = (await req.json()) as { scenarioId?: string; text?: string };
   if (body.scenarioId) {
     const sc = companySeed(id)?.scenarios.find((s) => s.id === body.scenarioId);
-    if (!sc) throw new Error("unknown scenario");
+    if (!sc) {
+      const c = await get<{ category: string | null }>("SELECT category FROM companies WHERE id = ?", id);
+      const g = genericScenarios(c?.category).find((s) => s.id === body.scenarioId);
+      if (!g) throw new Error("unknown scenario");
+      const tag = Date.now().toString(36).slice(-5).toUpperCase();
+      for (const r of g.build(tag)) await upsertRecord(id, null, r.kind, r.ext_id, r.data);
+      await audit(id, "human:controller", "simulate_event", g.id, { title: g.title });
+      return { created: await detect(id) };
+    }
     for (const r of sc.records) await upsertRecord(id, r.source ? `${id}:${r.source}` : null, r.kind, r.ext_id, r.data);
     await audit(id, "human:controller", "simulate_event", sc.id, { title: sc.title });
     return { created: await detect(id) };

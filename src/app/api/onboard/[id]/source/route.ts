@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import { ingest, readDatabase, readFile, readSheet } from "@/server/connectors";
+import { ingest, ingestRecords, readDatabase, readFile, readSheet } from "@/server/connectors";
+import { get } from "@/server/db";
+import { samplePack } from "@/server/sim/generic";
+import { CONNECTORS } from "@/lib/catalog";
 import { handle } from "@/server/http";
 import { summarizeText } from "@/server/onboarding";
 
@@ -21,7 +24,15 @@ export const POST = handle<{ id: string }>(async (req, { id }) => {
     return { sources: results };
   }
 
-  const body = (await req.json()) as { sheet?: string; db?: string; notes?: string; pack?: string };
+  const body = (await req.json()) as { sheet?: string; db?: string; notes?: string; pack?: string; sample?: string };
+  if (body.sample) {
+    // a connector without live access loads that app's sample export, named as such
+    const conn = CONNECTORS.find((c) => c.id === body.sample);
+    if (!conn) throw new Error("Unknown connector");
+    const c = await get<{ category: string | null }>("SELECT category FROM companies WHERE id = ?", id);
+    const n = (await get<{ n: number }>("SELECT COUNT(*) n FROM sources WHERE company_id = ?", id))?.n ?? 0;
+    return { sources: [await ingestRecords(id, { type: conn.id, name: `${conn.name} (sample export)`, detail: conn.exportHint }, samplePack(c?.category ?? undefined, conn.name, n + 1))] };
+  }
   if (body.pack) {
     if (!/^[a-z]+$/.test(body.pack)) throw new Error("bad pack");
     const dir = path.join(process.cwd(), "public", "samples", body.pack);

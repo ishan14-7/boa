@@ -2,53 +2,87 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BaseEdge, Handle, Position, ReactFlow, ReactFlowProvider, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
-import { ArrowLeft, Check, CheckCircle2, Hash, Loader2, ShieldAlert, ShieldCheck, Sparkles, X } from "lucide-react";
-import { AgentAvatar, Dot, StatusChip } from "@/components/bits";
+import { ArrowLeft, Check, Hash, Loader2, Plus, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { KGGraph, withAgents, type KGEdge, type KGNode } from "@/components/graph/kg-graph";
+import { CASE_KINDS, RULE_LIBRARY, RULE_MODES } from "@/lib/catalog";
+import { AgentAvatar, Dot } from "@/components/bits";
 import { api, type Snapshot } from "@/lib/client";
 import { ago, cn, inr, inrShort } from "@/lib/format";
 import { actionWords, actorWords, ruleWords } from "@/lib/words";
 
 /* ================================================================== board */
 
+const KIND_TONE: Record<string, string> = {
+  gpu_invoice: "#0e9384", api_billing: "#7a5af8", itc_risk: "#c11574", scheme_claim: "#dd2590", milk_bill: "#0086c9", freight: "#4e5ba6", three_way: "#175cd3", duplicate_invoice: "#e31b54",
+};
+const COLS = [
+  { key: "QUEUED", title: "To do", hint: "New records the team will check", bar: "#98a2b3" },
+  { key: "WORKING", title: "In progress", hint: "An agent is on it", bar: "var(--teal)" },
+  { key: "NEEDS_YOU", title: "Needs you", hint: "Waiting for your OK", bar: "var(--saffron)" },
+  { key: "DONE", title: "Done", hint: "Closed, with the outcome", bar: "var(--leaf)" },
+];
+
+/** Trello-style board: one list per stage, one card per case. */
 export function Board({ snap, onOpen }: { snap: Snapshot; onOpen: (id: string) => void }) {
-  const cols = [
-    { key: "QUEUED", title: "Queued" },
-    { key: "WORKING", title: "Agents working" },
-    { key: "NEEDS_YOU", title: "Needs you" },
-    { key: "DONE", title: "Done" },
-  ];
+  const [kind, setKind] = useState<string>("all");
+  const [agent, setAgent] = useState<string>("all");
+  const [q, setQ] = useState("");
+  const kinds = [...new Set(snap.workItems.map((w) => w.kind))];
+  const items = snap.workItems.filter((w) => (kind === "all" || w.kind === kind) && (agent === "all" || w.owner === agent) && (!q || `${w.title} ${w.headline ?? ""}`.toLowerCase().includes(q.toLowerCase())));
   return (
-    <div className="flex h-full snap-x snap-mandatory gap-3 overflow-x-auto p-3 md:grid md:grid-cols-4 md:gap-4 md:overflow-hidden md:p-5">
-      {cols.map((c) => {
-        const items = snap.workItems.filter((w) => w.status === c.key);
-        return (
-          <div key={c.key} className="flex min-h-0 w-[82vw] shrink-0 snap-start flex-col rounded-2xl bg-panel/60 p-3 md:w-auto">
-            <div className="mb-3 flex items-center gap-2 px-1 text-sm font-medium">
-              {c.title} <span className="text-ink-3">{items.length}</span>
+    <div className="flex h-full flex-col" style={{ background: "linear-gradient(180deg, #f3f0e8, var(--paper))" }}>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pb-1 pt-4 md:px-6">
+        <h2 className="mr-2 text-xl" style={{ fontFamily: "var(--font-display)" }}>Board</h2>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cards" className="w-44 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[12.5px] outline-none focus:border-ink-3" />
+        <select value={kind} onChange={(e) => setKind(e.target.value)} className="rounded-lg border border-line bg-panel px-2 py-1.5 text-[12.5px]">
+          <option value="all">All case types</option>
+          {kinds.map((k) => <option key={k} value={k}>{snap.workItems.find((w) => w.kind === k)?.kindLabel}</option>)}
+        </select>
+        <select value={agent} onChange={(e) => setAgent(e.target.value)} className="rounded-lg border border-line bg-panel px-2 py-1.5 text-[12.5px]">
+          <option value="all">Everyone</option>
+          {snap.agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+        <span className="ml-auto text-[12px] text-ink-3">{items.length} cards</span>
+      </div>
+      <div className="flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto p-4 md:px-6">
+        {COLS.map((c) => {
+          const list = items.filter((w) => w.status === c.key);
+          const total = list.reduce((x, w) => x + (w.impact || 0), 0);
+          return (
+            <div key={c.key} className="flex max-h-full w-[82vw] shrink-0 snap-start flex-col rounded-2xl bg-[#ebe8e0] md:w-[290px]">
+              <div className="px-3 pb-2 pt-3">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.bar }} />
+                  <span className="text-[13.5px] font-semibold">{c.title}</span>
+                  <span className="rounded-full bg-panel/70 px-1.5 text-[11px] text-ink-2">{list.length}</span>
+                  {total > 0 && <span className="ml-auto text-[11px] tabular-nums text-ink-3">{inrShort(total)}</span>}
+                </div>
+                <div className="mt-0.5 pl-[18px] text-[11px] text-ink-3">{c.hint}</div>
+              </div>
+              <div className="scroll-thin flex-1 space-y-2 overflow-y-auto px-2 pb-2">
+                {list.map((w) => {
+                  const a = snap.agents.find((x) => x.id === w.owner);
+                  const tone = KIND_TONE[w.kind] ?? "#667085";
+                  return (
+                    <button key={w.id} onClick={() => onOpen(w.id)} className="fade-up block w-full rounded-xl bg-panel p-2.5 text-left shadow-[0_1px_0_rgba(27,26,23,0.12)] transition hover:shadow-md">
+                      <span className="mb-1.5 inline-block rounded px-1.5 py-0.5 text-[10.5px] font-medium text-white" style={{ background: tone }}>{w.kindLabel}</span>
+                      <div className="text-[13px] font-medium leading-snug">{w.headline ?? w.title}</div>
+                      {w.headline && <div className="mt-0.5 truncate text-[11.5px] text-ink-3">{w.title}</div>}
+                      <div className="mt-2 flex items-center gap-2 text-[11px] text-ink-3">
+                        {w.impact > 0 && <span className={cn("rounded px-1.5 py-0.5 tabular-nums", w.status === "DONE" && w.resolution === "executed" ? "bg-leaf-soft text-leaf" : "bg-paper text-ink-2")}>{inrShort(w.impact)}</span>}
+                        {w.status === "DONE" && <span className="truncate">{w.resolution === "executed" ? "recovered" : w.resolution === "clean" ? "matched" : w.resolution === "accepted" ? "accepted by rule" : w.resolution}</span>}
+                        <span className="ml-auto">{ago(w.updated_at)}</span>
+                        {a && <AgentAvatar role={a.archetype} icon={a.icon} color={a.color} size={20} />}
+                      </div>
+                    </button>
+                  );
+                })}
+                {!list.length && <div className="rounded-xl border border-dashed border-line-2 px-3 py-4 text-center text-[12px] text-ink-3">Nothing here</div>}
+              </div>
             </div>
-            <div className="scroll-thin flex-1 space-y-2 overflow-y-auto">
-              {items.map((w) => {
-                const a = snap.agents.find((x) => x.id === w.owner);
-                return (
-                  <button key={w.id} onClick={() => onOpen(w.id)} className="fade-up block w-full rounded-xl border border-line bg-panel p-3 text-left shadow-sm hover:shadow-md">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-medium text-ink-3">{w.kindLabel}</span>
-                      <StatusChip status={w.status} resolution={w.resolution} />
-                    </div>
-                    <div className="mt-1.5 text-[13px] font-medium leading-snug">{w.headline ?? w.title}</div>
-                    <div className="mt-0.5 truncate text-[12px] text-ink-3">{w.title}</div>
-                    <div className="mt-2 flex items-center justify-between text-[11px] text-ink-3">
-                      <span className="flex items-center gap-1.5">{a && <AgentAvatar role={a.archetype} icon={a.icon} color={a.color} size={16} />}{a?.name ?? ""}</span>
-                      {w.impact > 0 && <span className="tabular-nums text-ink-2">{inrShort(w.impact)} at stake</span>}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -127,50 +161,171 @@ const TOOL_WORDS: Record<string, string> = {
 
 /* ================================================================== rules */
 
+const MODE_WORDS: Record<string, string> = { accept_below: "Accept under", auto_execute_below: "Act alone up to", grace_pct: "Grace", always_ask: "Always ask", note: "Guidance" };
+
+/** The rulebook: rules in force, a library to add from, and a builder for your own. */
 export function Rules({ snap, focus, onChanged }: { snap: Snapshot; focus?: string | null; onChanged: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [view, setView] = useState<"book" | "library" | "new">("book");
   const decide = async (id: string, approve: boolean) => {
     setBusy(id);
     await api(`/api/c/${snap.company.id}/policies/${id}`, { approve });
     setBusy(null);
     onChanged();
   };
+  const create = async (body: any, key: string) => {
+    setBusy(key);
+    setErr(null);
+    try {
+      await api(`/api/c/${snap.company.id}/policies`, body);
+      onChanged();
+      setView("book");
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const inForce = snap.policies.filter((p) => p.status === "APPROVED");
+  const waiting = snap.policies.filter((p) => p.status === "PROPOSED");
+  const off = snap.policies.filter((p) => p.status === "REJECTED");
+  const have = new Set(snap.policies.filter((p) => p.status === "APPROVED").map((p) => p.key));
+  const cat = snap.company.category;
+  const library = RULE_LIBRARY.filter((r) => !r.categories || !cat || r.categories.includes(cat) || (snap.company.simulated && true));
+
   return (
-    <div className="scroll-thin h-full overflow-y-auto p-6">
-      <h2 className="text-2xl" style={{ fontFamily: "var(--font-display)" }}>Rulebook</h2>
-      <p className="mt-1 max-w-2xl text-sm text-ink-2">The team follows only rules you’ve approved. Some come from your past books, others from notes you left on cases.</p>
-      <div className="mt-5 grid gap-3 lg:grid-cols-2">
-        {snap.policies.map((p) => (
-          <div key={p.id} className={cn("rounded-2xl border bg-panel p-4", p.status === "PROPOSED" ? "border-saffron/60 shadow-[0_0_0_3px_var(--saffron-soft)]" : "border-line", focus === p.id && "ring-2 ring-saffron")}>
-            <div className="flex items-center gap-2">
-              <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", p.status === "APPROVED" ? "bg-leaf-soft text-leaf" : p.status === "PROPOSED" ? "bg-saffron-soft text-saffron" : "bg-rose-soft text-rose")}>{p.status === "APPROVED" ? "in use" : p.status === "PROPOSED" ? "waiting for you" : "rejected"}</span>
-              <span className="text-[11px] text-ink-3">{p.origin === "learned" ? "learned from your notes" : "found in your past books"}</span>
-            </div>
-            <div className="mt-2 text-[15px] font-semibold">{p.title}</div>
-            <div className="mt-1 text-[13px] text-ink-2">{p.description}</div>
-            <div className="mt-3 rounded-xl bg-paper p-2.5">
-              <div className="mb-1 text-[12px] font-medium text-ink-3">Why</div>
-              {p.evidence.map((e: any, i: number) => (
-                <div key={i} className="flex gap-2 text-[12px] text-ink-2">
-                  {e.period && <span className="text-ink-3">{e.period}</span>}
-                  <span>“{e.note}”</span>
+    <div className="scroll-thin h-full overflow-y-auto p-4 md:p-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-2xl" style={{ fontFamily: "var(--font-display)" }}>Rulebook</h2>
+        <div className="flex rounded-xl bg-panel p-0.5 text-[13px] shadow-sm">
+          {([["book", `In force · ${inForce.length}`], ["library", "Add from library"], ["new", "Write a rule"]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setView(k)} className={cn("rounded-lg px-3 py-1.5", view === k ? "bg-ink text-white" : "text-ink-2 hover:text-ink")}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <p className="mt-1 max-w-2xl text-sm text-ink-2">Agents follow only rules in force. Every decision cites the rule it used, so you can trace why something was accepted, settled or brought to you.</p>
+      {err && <div className="mt-3 text-[13px] text-rose">{err}</div>}
+
+      {view === "book" && (
+        <>
+          {waiting.length > 0 && <div className="mt-5 text-[13px] font-medium text-saffron">Waiting for you · {waiting.length}</div>}
+          <div className="mt-2 grid gap-3 lg:grid-cols-2">
+            {[...waiting, ...inForce, ...off].map((p) => (
+              <div key={p.id} className={cn("rounded-2xl border bg-panel p-4", p.status === "PROPOSED" ? "border-saffron/60 shadow-[0_0_0_3px_var(--saffron-soft)]" : "border-line", p.status === "REJECTED" && "opacity-60", focus === p.id && "ring-2 ring-saffron")}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", p.status === "APPROVED" ? "bg-leaf-soft text-leaf" : p.status === "PROPOSED" ? "bg-saffron-soft text-saffron" : "bg-paper text-ink-3")}>{p.status === "APPROVED" ? "in force" : p.status === "PROPOSED" ? "waiting for you" : "off"}</span>
+                  <span className="rounded-full bg-paper px-2 py-0.5 text-[11px] text-ink-2">{CASE_KINDS.find((k) => k.id === p.kind)?.label ?? p.kind}</span>
+                  <span className="rounded-full bg-paper px-2 py-0.5 text-[11px] text-ink-2">{MODE_WORDS[p.params.mode] ?? p.params.mode}{p.params.value ? ` ${p.params.mode === "grace_pct" ? `${p.params.value}%` : inr(p.params.value)}` : ""}</span>
+                  <span className="ml-auto text-[11px] text-ink-3">{p.id} · {p.origin === "learned" ? "learned from your notes" : p.origin === "interview" ? "from onboarding" : p.origin === "library" ? "from the library" : p.origin === "you" ? "written by you" : "found in your past books"}</span>
                 </div>
-              ))}
-            </div>
-            <div className="mt-2 text-[12.5px] text-ink-2">{ruleWords(p.params, inr)}</div>
-            {p.status === "PROPOSED" && (
-              <div className="mt-3 flex gap-2">
-                <button disabled={!!busy} onClick={() => decide(p.id, true)} className="flex items-center gap-1.5 rounded-xl bg-ink px-3 py-1.5 text-[13px] text-white">
-                  {busy === p.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-4 w-4" />} Approve rule
-                </button>
-                <button disabled={!!busy} onClick={() => decide(p.id, false)} className="flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-[13px] text-rose">
-                  <X className="h-4 w-4" /> Reject
+                <div className="mt-2 text-[15px] font-semibold">{p.title}</div>
+                {ruleWords(p.params, inr) && <div className="mt-0.5 text-[13px] text-ink-2">{ruleWords(p.params, inr)}</div>}
+                {(p.params.bullets?.length ? p.params.bullets : p.evidence.map((e: any) => e.note)).length > 0 && (
+                  <ul className="mt-2 space-y-1">
+                    {(p.params.bullets?.length ? p.params.bullets : p.evidence.map((e: any) => (e.period ? `${e.period}: ${e.note}` : e.note))).map((b: string, i: number) => (
+                      <li key={i} className="flex gap-2 text-[12.5px] text-ink-2"><span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-ink-3" />{b}</li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-3 flex gap-2">
+                  {p.status === "PROPOSED" && (
+                    <>
+                      <button disabled={!!busy} onClick={() => decide(p.id, true)} className="flex items-center gap-1.5 rounded-xl bg-ink px-3 py-1.5 text-[13px] text-white">{busy === p.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-4 w-4" />} Approve rule</button>
+                      <button disabled={!!busy} onClick={() => decide(p.id, false)} className="flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-[13px] text-rose"><X className="h-4 w-4" /> Reject</button>
+                    </>
+                  )}
+                  {p.status === "APPROVED" && <button disabled={!!busy} onClick={() => decide(p.id, false)} className="rounded-xl border border-line px-3 py-1.5 text-[12.5px] text-ink-2 hover:border-ink-3">Turn off</button>}
+                  {p.status === "REJECTED" && <button disabled={!!busy} onClick={() => decide(p.id, true)} className="rounded-xl border border-line px-3 py-1.5 text-[12.5px] text-ink-2 hover:border-ink-3">Turn on</button>}
+                </div>
+              </div>
+            ))}
+          </div>
+          {!snap.policies.length && <div className="mt-6 rounded-2xl border border-dashed border-line-2 p-6 text-center text-[13px] text-ink-3">No rules yet. Add one from the library or write your own.</div>}
+        </>
+      )}
+
+      {view === "library" && (
+        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {library.map((r) => {
+            const added = have.has(`lib:${r.id}`);
+            return (
+              <div key={r.id} className="flex flex-col rounded-2xl border border-line bg-panel p-4">
+                <div className="flex flex-wrap gap-1.5">
+                  <span className="rounded-full bg-paper px-2 py-0.5 text-[11px] text-ink-2">{CASE_KINDS.find((k) => k.id === r.kind)?.label}</span>
+                  <span className="rounded-full bg-paper px-2 py-0.5 text-[11px] text-ink-2">{MODE_WORDS[r.mode]}{r.value ? ` ${r.mode === "grace_pct" ? `${r.value}%` : inr(r.value)}` : ""}</span>
+                </div>
+                <div className="mt-2 text-[14.5px] font-semibold">{r.title}</div>
+                <ul className="mt-1.5 flex-1 space-y-1">
+                  {r.bullets.map((b) => <li key={b} className="flex gap-2 text-[12.5px] text-ink-2"><span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-ink-3" />{b}</li>)}
+                </ul>
+                <button disabled={added || !!busy} onClick={() => create({ template: r.id, title: r.title, kind: r.kind, mode: r.mode, value: r.value, bullets: r.bullets }, r.id)} className={cn("mt-3 flex w-fit items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px]", added ? "bg-leaf-soft text-leaf" : "bg-ink text-white")}>
+                  {busy === r.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : added ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />} {added ? "In your rulebook" : "Add rule"}
                 </button>
               </div>
+            );
+          })}
+        </div>
+      )}
+
+      {view === "new" && <RuleBuilder busy={busy === "new"} onSave={(b) => create(b, "new")} />}
+    </div>
+  );
+}
+
+function RuleBuilder({ onSave, busy }: { onSave: (b: any) => void; busy: boolean }) {
+  const [title, setTitle] = useState("");
+  const [kind, setKind] = useState("*");
+  const [mode, setMode] = useState<string>("accept_below");
+  const [value, setValue] = useState<number>(5000);
+  const [bullets, setBullets] = useState<string[]>([""]);
+  const needs = RULE_MODES.find((m) => m.id === mode)?.needs;
+  const preview = `${CASE_KINDS.find((k) => k.id === kind)?.label}: ${RULE_MODES.find((m) => m.id === mode)?.label.toLowerCase()}${needs === "amount" ? ` ${inr(value)}` : needs === "pct" ? ` ${value}%` : ""}`;
+  return (
+    <div className="mt-5 max-w-2xl rounded-2xl border border-line bg-panel p-5">
+      <label className="block text-[12.5px] text-ink-2">Rule name
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Don’t dispute small courier differences" className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-[14px] outline-none focus:border-ink-3" />
+      </label>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <label className="block text-[12.5px] text-ink-2">Applies to
+          <select value={kind} onChange={(e) => setKind(e.target.value)} className="mt-1 w-full rounded-xl border border-line bg-panel px-2.5 py-2 text-[13px]">
+            {CASE_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </select>
+        </label>
+        <label className="block text-[12.5px] text-ink-2">What to do
+          <select value={mode} onChange={(e) => { setMode(e.target.value); if (e.target.value === "grace_pct") setValue(5); else if (value < 100) setValue(5000); }} className="mt-1 w-full rounded-xl border border-line bg-panel px-2.5 py-2 text-[13px]">
+            {RULE_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          </select>
+        </label>
+        {needs && (
+          <label className="block text-[12.5px] text-ink-2">{needs === "pct" ? "Grace %" : "Amount (₹)"}
+            {needs === "pct" ? (
+              <select value={value} onChange={(e) => setValue(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-line bg-panel px-2.5 py-2 text-[13px]">
+                {[2, 3, 5, 7.5, 10].map((v) => <option key={v} value={v}>{v}%</option>)}
+              </select>
+            ) : (
+              <select value={value} onChange={(e) => setValue(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-line bg-panel px-2.5 py-2 text-[13px]">
+                {[1000, 2000, 5000, 10000, 25000, 50000, 100000, 500000].map((v) => <option key={v} value={v}>{inr(v)}</option>)}
+              </select>
             )}
+          </label>
+        )}
+      </div>
+      <div className="mt-4 text-[12.5px] text-ink-2">Details the agents should follow</div>
+      <div className="mt-1 space-y-1.5">
+        {bullets.map((b, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ink-3" />
+            <input value={b} onChange={(e) => setBullets((xs) => xs.map((x, k) => (k === i ? e.target.value : x)))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setBullets((xs) => [...xs.slice(0, i + 1), "", ...xs.slice(i + 1)]); } }} placeholder={i === 0 ? "e.g. Still flag the vendor if it happens 3 months in a row" : "Another point"} className="flex-1 rounded-lg border border-line px-2.5 py-1.5 text-[13px] outline-none focus:border-ink-3" />
+            {bullets.length > 1 && <button onClick={() => setBullets((xs) => xs.filter((_, k) => k !== i))} aria-label="Remove"><X className="h-3.5 w-3.5 text-ink-3" /></button>}
           </div>
         ))}
+        <button onClick={() => setBullets((xs) => [...xs, ""])} className="flex items-center gap-1 pl-3.5 text-[12.5px] text-ink-2 hover:text-ink"><Plus className="h-3.5 w-3.5" /> Add a point</button>
       </div>
+      <div className="mt-4 rounded-xl bg-paper px-3 py-2 text-[12.5px] text-ink-2"><span className="font-medium text-ink">Preview: </span>{preview}</div>
+      <button disabled={busy || !title.trim()} onClick={() => onSave({ title, kind, mode, value: needs ? value : undefined, bullets })} className="mt-4 flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-[13px] text-white disabled:opacity-40">
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-4 w-4" />} Put rule in force
+      </button>
     </div>
   );
 }
@@ -220,167 +375,21 @@ export function AgentPanel({ snap, id, onBack, onOpen }: { snap: Snapshot; id: s
 
 /* ================================================================== knowledge graph */
 
-const TYPE_COLOR: Record<string, string> = {
-  company: "#1b1a17", department: "#3d3fbf", role: "#c11574", process: "#0f8b8d", vendor: "#b54708", customer: "#2f9e5b", system: "#57534e", policy: "#e8771b", metric: "#7a5af8", source: "#5b6cf0", fact: "#8a857d", agent: "#0f8b8d",
-};
-const RING: Record<string, number> = { company: 0, department: 1, role: 1, process: 2, policy: 2, metric: 2, fact: 2, vendor: 3, customer: 3, system: 3, source: 3 };
-
-type KGNode = { id: string; type: string; label: string; detail?: string | null; status?: string; agent?: any };
-
-function KGNodeView({ data }: NodeProps<Node<{ n: KGNode; fresh?: boolean }>>) {
-  const n = data.n;
-  if (n.type === "agent")
-    return (
-      <div className="flex items-center gap-1.5 rounded-full border border-line bg-panel py-1 pl-1 pr-2.5 shadow-sm">
-        <Handle type="target" position={Position.Top} style={{ opacity: 0 }} />
-        <Handle type="source" position={Position.Bottom} style={{ opacity: 0 }} />
-        <AgentAvatar role={n.agent.archetype} icon={n.agent.icon} color={n.agent.color} size={22} />
-        <span className="text-[11px] font-medium">{n.label}</span>
-      </div>
-    );
-  const c = TYPE_COLOR[n.type] ?? "#57534e";
-  return (
-    <div className={cn("max-w-[190px] rounded-xl border bg-panel px-3 py-1.5 shadow-sm", data.fresh && "pop-in", n.status === "inferred" && "border-dashed")} style={{ borderColor: n.status === "inferred" ? c : "var(--line)" }} title={n.detail ?? ""}>
-      <Handle type="target" position={Position.Top} style={{ opacity: 0 }} />
-      <Handle type="source" position={Position.Bottom} style={{ opacity: 0 }} />
-      <div className="flex items-center gap-1.5">
-        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c }} />
-        <span className="font-mono text-[9px] uppercase tracking-wide text-ink-3">{n.type}{n.status === "inferred" ? " · inferred" : ""}</span>
-      </div>
-      <div className={cn("text-[12px] font-medium leading-snug", n.type === "company" && "text-[14px]")}>{n.label}</div>
-    </div>
-  );
-}
-
-function KGEdge({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<{ agent?: boolean }>>) {
-  return <BaseEdge id={id} path={`M ${sourceX} ${sourceY} L ${targetX} ${targetY}`} style={{ stroke: data?.agent ? "var(--teal)" : "var(--line-2)", strokeWidth: data?.agent ? 1.5 : 1, strokeDasharray: data?.agent ? "4 4" : undefined }} />;
-}
-
-const AGENT_PROCESS: Record<string, RegExp> = {
-  compute_auditor: /gpu|compute/i,
-  revenue_assurance: /api|billing|revenue/i,
-  tax_compliance: /gst|tds|tax/i,
-  procurement_auditor: /milk|procure/i,
-  trade_scheme: /scheme|trade/i,
-  logistics_auditor: /freight|logistic|cold/i,
-  ap_matcher: /payable|packag|purchase|ap\b/i,
-  contract_analyst: /contract|subsidy|gpu|api/i,
-  steward: /.^/,
-  liaison: /.^/,
-  controls_lead: /.^/,
-  credit_controller: /credit|receiv|scheme/i,
-};
-
-export function layoutKG(nodes: KGNode[], edges: { src: string; dst: string; label: string }[], agents: any[] = [], showAgents = true) {
-  const byRing = new Map<number, KGNode[]>();
-  nodes.forEach((n) => {
-    const r = RING[n.type] ?? 2;
-    byRing.set(r, [...(byRing.get(r) ?? []), n]);
-  });
-  const radius = [0, 210, 400, 600];
-  const out: Node[] = [];
-  byRing.forEach((list, r) => {
-    list.forEach((n, i) => {
-      const a = -Math.PI / 2 + (i / list.length) * Math.PI * 2 + r * 0.35;
-      out.push({ id: n.id, type: "kg", position: { x: Math.cos(a) * radius[r] * 1.25, y: Math.sin(a) * radius[r] }, data: { n } });
-    });
-  });
-  const es: Edge[] = edges.filter((e) => out.find((n) => n.id === e.src) && out.find((n) => n.id === e.dst)).map((e) => ({ id: `${e.src}-${e.dst}-${e.label}`, source: e.src, target: e.dst, type: "kg" }));
-  if (showAgents) {
-    const procs = out.filter((n) => (n.data as any).n.type === "process");
-    const perProc = new Map<string, number>();
-    agents.forEach((ag) => {
-      const targets = procs.filter((p) => AGENT_PROCESS[ag.archetype]?.test((p.data as any).n.label));
-      if (!targets.length) return;
-      const k = perProc.get(targets[0].id) ?? 0;
-      perProc.set(targets[0].id, k + 1);
-      const t0 = targets[0].position;
-      const ang = Math.atan2(t0.y, t0.x) + 0.45 + k * 0.55;
-      out.push({ id: `agent-${ag.id}`, type: "kg", position: { x: t0.x + Math.cos(ang) * 170, y: t0.y + Math.sin(ang) * 120 }, data: { n: { id: ag.id, type: "agent", label: ag.name, agent: ag } } });
-      targets.forEach((t) => es.push({ id: `ag-${ag.id}-${t.id}`, source: `agent-${ag.id}`, target: t.id, type: "kg", data: { agent: true } }));
-    });
-  }
-  return { nodes: out, edges: es };
-}
-
-export const kgNodeTypes = { kg: KGNodeView };
-export const kgEdgeTypes = { kg: KGEdge };
-
 export function KnowledgeGraph({ snap, version }: { snap: Snapshot; version: number }) {
-  const [g, setG] = useState<{ nodes: KGNode[]; edges: any[] } | null>(null);
+  const [g, setG] = useState<{ nodes: KGNode[]; edges: KGEdge[] } | null>(null);
   const [showAgents, setShowAgents] = useState(true);
   const load = useCallback(() => api<any>(`/api/c/${snap.company.id}/graph`).then(setG), [snap.company.id]);
   useEffect(() => {
     load();
   }, [load, version]);
-  const laid = useMemo(() => (g ? layoutKG(g.nodes, g.edges, snap.agents, showAgents) : null), [g, snap.agents, showAgents]);
-  if (!laid) return <div className="grid h-full place-items-center"><Loader2 className="h-5 w-5 animate-spin text-ink-3" /></div>;
+  const data = useMemo(() => (g ? (showAgents ? withAgents(g.nodes, g.edges, snap.agents) : g) : null), [g, snap.agents, showAgents]);
+  if (!data) return <div className="grid h-full place-items-center"><Loader2 className="h-5 w-5 animate-spin text-ink-3" /></div>;
   return (
-    <div className="relative h-full canvas-bg">
-      <ReactFlowProvider>
-        <ReactFlow nodes={laid.nodes} edges={laid.edges} nodeTypes={kgNodeTypes} edgeTypes={kgEdgeTypes} nodeOrigin={[0.5, 0.5]} fitView minZoom={0.2} proOptions={{ hideAttribution: true }} />
-      </ReactFlowProvider>
-      <div className="absolute left-3 right-3 top-3 rounded-2xl border border-line bg-panel/95 p-3 text-[12px] shadow-sm md:left-5 md:right-auto md:top-4">
-        <div className="mb-1 font-medium">Company knowledge graph</div>
-        <div className="text-ink-3">{g!.nodes.length} entities · {g!.edges.length} relations</div>
-        <div className="mt-2 hidden grid-cols-2 gap-x-3 gap-y-1 md:grid">
-          {Object.entries(TYPE_COLOR).filter(([t]) => g!.nodes.some((n) => n.type === t) || (t === "agent" && showAgents)).map(([t, c]) => (
-            <span key={t} className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: c }} />{t}</span>
-          ))}
-        </div>
-        <label className="mt-2 flex items-center gap-1.5 text-ink-2"><input type="checkbox" checked={showAgents} onChange={(e) => setShowAgents(e.target.checked)} /> Overlay agents on what they own</label>
-      </div>
-    </div>
-  );
-}
-
-/* ================================================================== simulate */
-
-export function SimulateDialog({ snap, onClose }: { snap: Snapshot; onClose: () => void }) {
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
-  const run = async (body: any, key: string) => {
-    setBusy(key);
-    setMsg(null);
-    try {
-      const r = await api<{ created: number }>(`/api/c/${snap.company.id}/simulate`, body);
-      setMsg(r.created ? `Opened ${r.created} case(s). Watch the canvas.` : "Records added; no new case needed.");
-      setTimeout(onClose, 900);
-    } catch (e) {
-      setMsg((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  };
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/30 p-4" onClick={onClose}>
-      <div className="pop-in w-full max-w-lg rounded-2xl bg-panel p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold">Simulate an event</h3>
-          <button onClick={onClose}><X className="h-4 w-4" /></button>
-        </div>
-        <p className="mt-1 text-[13px] text-ink-2">New records arrive like they would from a live source. Agents pick them up on their own.</p>
-        <div className="mt-4 space-y-2">
-          {snap.scenarios.map((s) => (
-            <button key={s.id} disabled={!!busy} onClick={() => run({ scenarioId: s.id }, s.id)} className="flex w-full items-start gap-3 rounded-xl border border-line p-3 text-left hover:border-ink-3">
-              {busy === s.id ? <Loader2 className="mt-0.5 h-4 w-4 animate-spin" /> : <Sparkles className="mt-0.5 h-4 w-4 text-saffron" />}
-              <div>
-                <div className="text-[13.5px] font-medium">{s.title}</div>
-                <div className="text-[12px] text-ink-3">{s.description}</div>
-              </div>
-            </button>
-          ))}
-        </div>
-        <div className="mt-4">
-          <div className="mb-1 text-[12px] text-ink-3">Or describe your own (uses NVIDIA NIM to build the records)</div>
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="e.g. E2E billed 200 hours for node e2e-h200-09 at ₹9,800/h but our cluster shows it ran 150 hours" className="w-full resize-none rounded-xl border border-line px-3 py-2 text-[13px] outline-none focus:border-ink-3" />
-          <button disabled={!text.trim() || !!busy} onClick={() => run({ text }, "text")} className="mt-2 flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-[13px] text-white disabled:opacity-40">
-            {busy === "text" && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Send to agents
-          </button>
-        </div>
-        {msg && <div className="mt-3 flex items-center gap-1.5 text-[13px] text-ink-2"><CheckCircle2 className="h-4 w-4 text-leaf" />{msg}</div>}
-      </div>
+    <div className="relative h-full">
+      <KGGraph nodes={data.nodes} edges={data.edges} subtitle={`${g!.nodes.length} entities · ${g!.edges.length} links${showAgents ? ` · ${snap.agents.length} agents on what they own` : ""}`} />
+      <label className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-1.5 text-[12px] text-ink-2 shadow-sm md:bottom-4 md:left-5">
+        <input type="checkbox" checked={showAgents} onChange={(e) => setShowAgents(e.target.checked)} /> Show agents
+      </label>
     </div>
   );
 }

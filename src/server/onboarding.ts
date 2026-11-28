@@ -6,28 +6,30 @@ import { audit } from "./audit";
 import { emit } from "./bus";
 import { all, get, j, now, run } from "./db";
 import { CANONICAL, loadRecords, records } from "./domain/records";
-import { chat, json, llmEnabled } from "./llm";
+import { chat, json } from "./llm";
 import { detect } from "./runtime";
 import { triggerFor } from "./domain/checks";
 import { addAgent } from "./sim/seed";
+import { category, interview, type Question } from "@/lib/catalog";
 
 const NODE_TYPES = ["company", "department", "role", "process", "vendor", "customer", "system", "policy", "metric", "fact"] as const;
 const NodeType = z.string().transform((t) => ((NODE_TYPES as readonly string[]).includes(t?.toLowerCase()) ? t.toLowerCase() : "fact") as (typeof NODE_TYPES)[number]);
 const asObj = (fallbackKey: string) => (v: unknown) => (typeof v === "string" ? { [fallbackKey]: v } : v);
-const edgeIn = (v: any) => (v && typeof v === "object" ? { src: v.src ?? v.source ?? v.from, dst: v.dst ?? v.target ?? v.to, label: v.label ?? v.relation ?? v.type } : v);
 const capped = <T extends z.ZodTypeAny>(item: T, n: number) => z.array(item).nullish().transform((a) => (a ?? []).slice(0, n));
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "x";
 
 /* ------------------------------------------------------------------ start */
 
-export async function startCompany(input: { name: string; website?: string; about?: string; controller?: string }) {
+export async function startCompany(input: { name: string; website?: string; about?: string; controller?: string; category?: string }, owner: string) {
   let id = slug(input.name);
-  if (["sarvam", "amul"].includes(id) || await get("SELECT id FROM companies WHERE id = ?", id)) id = `${id}-${Math.random().toString(36).slice(2, 5)}`;
+  if (["sarvam", "amul"].includes(id) || await get("SELECT id FROM companies WHERE id = ?", id)) id = `${id}-${Math.random().toString(36).slice(2, 6)}`;
+  const cat = category(input.category);
   await run(
-    "INSERT INTO companies (id, name, tagline, industry, profile, simulated, onboarded, controller, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-    id, input.name, input.about ?? "", "", JSON.stringify({ website: input.website ?? "", about: input.about ?? "", summary: input.about ?? "" }), 0, 0, input.controller?.trim() || "You", now(),
+    "INSERT INTO companies (id, name, tagline, industry, profile, simulated, onboarded, controller, created_at, owner, category) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    id, input.name, input.about ?? "", cat?.label ?? "", JSON.stringify({ website: input.website ?? "", about: input.about ?? "", summary: input.about ?? "", category: cat?.id }), 0, 0, input.controller?.trim() || "You", now(), owner, cat?.id ?? null,
   );
   await addNode(id, { id: "co", type: "company", label: input.name, detail: input.about }, "confirmed", "you");
+  if (cat) await addNode(id, { id: "f-category", type: "fact", label: cat.label, detail: cat.blurb }, "confirmed", "you", "co", "is a");
   if (input.about) await addNode(id, { id: "f-about", type: "fact", label: input.about.slice(0, 80), detail: input.about }, "confirmed", "you", "co", "is");
   await audit(id, "human:controller", "start_onboarding", id, { name: input.name, website: input.website });
   return id;
@@ -97,160 +99,232 @@ export async function dataSummary(companyId: string) {
 
 /* ------------------------------------------------------------------ interview */
 
-const BANK: { topic: string; q: (name: string) => string; chips: string[]; type: (typeof NODE_TYPES)[number]; link: string }[] = [
-  { topic: "model", q: (n) => `In one line, what does ${n} do and how does money come in?`, chips: ["We sell software subscriptions", "We manufacture and sell products through distributors", "We sell API / usage-based services"], type: "process", link: "earns via" },
-  { topic: "costs", q: () => "Where does most of the money go? Your top 3 cost lines.", chips: ["Cloud / GPU compute", "Raw materials and packaging", "Salaries and contractors"], type: "process", link: "spends on" },
-  { topic: "systems", q: () => "Which systems hold your records today?", chips: ["Tally + Excel", "SAP + bank portal", "Zoho Books + Google Sheets"], type: "system", link: "records in" },
-  { topic: "parties", q: () => "Who are your biggest vendors, suppliers or customers?", chips: ["AWS, Yotta, E2E", "Distributors in Gujarat and Maharashtra", "Five enterprise customers"], type: "vendor", link: "deals with" },
-  { topic: "disagree", q: () => "Where do numbers disagree most often?", chips: ["Vendor invoices vs what we actually used", "Claims vs our sales data", "Bank vs ledger"], type: "process", link: "pain" },
-  { topic: "approvals", q: () => "Who approves payments and disputes, and above what amount?", chips: ["The controller above ₹50,000", "CFO above ₹25 lakh", "Founders approve everything"], type: "role", link: "approved by" },
-  { topic: "tax", q: () => "Any GST, TDS or compliance pain?", chips: ["Suppliers file GSTR-1 late", "TDS sections get mixed up", "MSME 45-day payments"], type: "process", link: "complies with" },
-  { topic: "precedent", q: () => "Any judgement calls finance has made before that agents should follow?", chips: ["We ignore variances under ₹25,000", "We allow 5% grace on scheme claims", "We never pay before goods are received"], type: "policy", link: "follows" },
-];
+type Answer = { qid: string; values: string[]; other?: string };
 
-export async function nextQuestion(companyId: string) {
+async function companyCat(companyId: string) {
   const c = await get<any>("SELECT * FROM companies WHERE id = ?", companyId);
-  const qa = await all<any>("SELECT role, content, meta FROM messages WHERE company_id = ? AND scope = 'onboarding' ORDER BY id", companyId);
-  const asked = qa.filter((m) => m.role === "agent");
-  const answered = qa.filter((m) => m.role === "user").length;
-  if (asked.length > answered) {
-    const last = asked[asked.length - 1];
-    return { question: last.content, ...j<any>(last.meta, {}), done: false };
-  }
-  if (answered >= 9) return { done: true };
-  const data = await dataSummary(companyId);
-  const nodes = await all<any>("SELECT type, label, status FROM kg_nodes WHERE company_id = ?", companyId);
-  let q: { question: string; chips: string[]; topic: string; level: "macro" | "micro"; done?: boolean | null } | null = null;
-  if (llmEnabled()) {
-    q = await json(
-      z.object({ question: z.string(), chips: capped(z.string(), 4), topic: z.string().nullish().transform((t) => t ?? "general"), level: z.string().nullish().transform((l) => (l === "micro" ? "micro" : "macro") as "macro" | "micro"), done: z.boolean().nullish() }),
-      `You interview a company's finance lead to build a knowledge graph and decide which finance agents to hire. Ask ONE short question at a time. Go breadth-first (business model, costs, revenue, systems, counterparties, approvals, tax/compliance, past judgement calls), then drill into the thinnest or riskiest area with micro questions. Use what the data already shows — refer to specific counterparties or record types found. Offer 3 short likely answers as chips. Set done=true when you have enough (max 9 questions). Questions asked so far: ${asked.length}.`,
-      JSON.stringify({ company: c.name, profile: j(c.profile, {}), dataFound: data, graph: nodes.map((n) => `${n.type}:${n.label}${n.status === "inferred" ? " (unconfirmed)" : ""}`), transcript: qa.map((m) => `${m.role === "agent" ? "Q" : "A"}: ${m.content}`) }),
-      400,
-    );
-    if (q?.done) return { done: true };
-  }
-  if (!q) {
-    const item = BANK[asked.length];
-    if (!item) return { done: true };
-    let question = item.q(c.name);
-    if (item.topic === "disagree" && data.length) {
-      const TRIGGERS = ["gpu_invoice_line", "customer_invoice", "purchase_invoice", "scheme_claim", "milk_bill", "freight_invoice"];
-      const top = data.filter((d) => d.parties.length && TRIGGERS.includes(d.kind)).slice(0, 2);
-      if (top.length) question = `I found ${top.map((d) => `${d.count} ${d.label.toLowerCase()}s (${d.parties.slice(0, 3).join(", ")})`).join(" and ")}. ${question}`;
-    }
-    q = { question, chips: item.chips, topic: item.topic, level: asked.length < 5 ? "macro" : "micro" };
-  }
-  await run("INSERT INTO messages (company_id, scope, role, author, content, meta, created_at) VALUES (?,?,?,?,?,?,?)", companyId, "onboarding", "agent", "Onboarding agent", q.question, JSON.stringify({ chips: q.chips, topic: q.topic, level: q.level }), now());
-  return { ...q, done: false, index: asked.length + 1 };
+  return { c, cat: category(c?.category ?? j<any>(c?.profile, {}).category) };
 }
 
-export async function answer(companyId: string, text: string) {
-  const asked = await all<any>("SELECT content, meta FROM messages WHERE company_id = ? AND scope = 'onboarding' AND role = 'agent' ORDER BY id", companyId);
-  const last = asked[asked.length - 1];
-  const meta = j<any>(last?.meta, {});
-  await run("INSERT INTO messages (company_id, scope, role, author, content, created_at) VALUES (?,?,?,?,?,?)", companyId, "onboarding", "user", "you", text, now());
+async function answersOf(companyId: string): Promise<Answer[]> {
+  return (await all<any>("SELECT meta FROM messages WHERE company_id = ? AND scope = 'onboarding' AND role = 'user' ORDER BY id", companyId)).map((m) => j<Answer>(m.meta, { qid: "", values: [] })).filter((a) => a.qid);
+}
+
+/** Suppliers seen in the data, for the micro question that names them. */
+async function partiesInData(companyId: string) {
+  const data = await dataSummary(companyId);
+  return [...new Set(data.filter((d) => ["purchase_invoice", "po", "gpu_invoice_line", "freight_invoice", "milk_bill"].includes(d.kind)).flatMap((d) => d.parties))];
+}
+
+/** The fixed question list for this company, with what's been answered. */
+export async function interviewState(companyId: string) {
+  const { cat } = await companyCat(companyId);
+  const questions = interview(cat?.id, await partiesInData(companyId));
+  const answers = await answersOf(companyId);
+  const byQ = new Map(answers.map((a) => [a.qid, a]));
+  return { category: cat?.id ?? null, questions: questions.map((q) => ({ ...q, answer: byQ.get(q.id) ?? null })), done: questions.every((q) => byQ.has(q.id)) };
+}
+
+const label = (q: Question, v: string) => q.options.find((o) => o.id === v)?.label ?? v;
+
+/** Store one answer and turn it into graph nodes. Same answer → same nodes, every time. */
+export async function answerQuestion(companyId: string, qid: string, values: string[], other?: string) {
+  const { cat } = await companyCat(companyId);
+  const q = interview(cat?.id, await partiesInData(companyId)).find((x) => x.id === qid);
+  if (!q) throw new Error("Unknown question");
+  const picked = values.filter((v) => q.options.some((o) => o.id === v));
+  if (!picked.length && !other?.trim()) throw new Error("Pick at least one option");
+  await run("DELETE FROM messages WHERE company_id = ? AND scope = 'onboarding' AND role = 'user' AND json_extract(meta, '$.qid') = ?", companyId, qid);
+  const text = [...picked.map((v) => label(q, v)), ...(other?.trim() ? [other.trim()] : [])].join(", ");
+  await run("INSERT INTO messages (company_id, scope, role, author, content, meta, created_at) VALUES (?,?,?,?,?,?,?)", companyId, "onboarding", "user", "you", text, JSON.stringify({ qid, values: picked, other: other?.trim() || undefined }), now());
+
   const before = new Set((await all<any>("SELECT id FROM kg_nodes WHERE company_id = ?", companyId)).map((n) => n.id));
-  const existing = await all<any>("SELECT id, type, label FROM kg_nodes WHERE company_id = ?", companyId);
-  const out = await json(
-    z.object({
-      nodes: capped(z.object({ id: z.coerce.string(), type: NodeType.catch("fact"), label: z.string(), detail: z.string().nullish() }).catch(null as never), 10).transform((a) => a.filter(Boolean)),
-      edges: capped(z.preprocess(edgeIn, z.object({ src: z.coerce.string(), dst: z.coerce.string(), label: z.string().nullish().transform((l) => l ?? "related") })).catch(null as never), 14).transform((a) => a.filter(Boolean)),
-      confirm: capped(z.string(), 20),
-    }),
-    `Extract a company knowledge graph update from an onboarding answer. Return new typed nodes (short labels, kebab-case ids) and edges connecting them to existing node ids (use "co" for the company). List ids of existing inferred nodes this answer confirms in confirm. Capture amounts and thresholds in policy/role node details. Shape: {"nodes": [{"id": "adani-wilmar", "type": "vendor", "label": "Adani Wilmar", "detail": "edible oil"}], "edges": [{"src": "co", "dst": "adani-wilmar", "label": "buys from"}], "confirm": []}. Node types: ${NODE_TYPES.join(", ")}.`,
-    JSON.stringify({ question: last?.content, answer: text, existing }),
-    800,
-  );
-  if (out) {
-    for (const n of out.nodes) await addNode(companyId, { id: slug(n.id), type: n.type, label: n.label, detail: n.detail ?? null }, "confirmed", "interview");
-    for (const e of out.edges) {
-      const s = existing.find((x) => x.id === e.src) ? e.src : slug(e.src);
-      const d = existing.find((x) => x.id === e.dst) ? e.dst : slug(e.dst);
-      if (await get("SELECT id FROM kg_nodes WHERE company_id = ? AND id = ?", companyId, s) && await get("SELECT id FROM kg_nodes WHERE company_id = ? AND id = ?", companyId, d)) await run("INSERT OR IGNORE INTO kg_edges (company_id, src, dst, label) VALUES (?,?,?,?)", companyId, s, d, e.label);
+  const labels = [...picked.map((v) => label(q, v)), ...(other?.trim() ? [other.trim()] : [])];
+  const hub = (id: string, type: string, l: string, verb: string) => addNode(companyId, { id, type, label: l }, "confirmed", "interview", "co", verb);
+  const leaf = async (hubId: string, type: string, l: string, verb: string, detail?: string) => addNode(companyId, { id: `${hubId}-${slug(l)}`, type, label: l, detail }, "confirmed", "interview", hubId, verb);
+  switch (qid) {
+    case "revenue":
+      await hub("t-revenue", "process", "How money comes in", "earns via");
+      for (const l of labels) await leaf("t-revenue", "process", l, "via");
+      break;
+    case "costs":
+      await hub("t-costs", "process", "Where money goes", "spends on");
+      for (const l of labels) await leaf("t-costs", "process", l, "on");
+      break;
+    case "systems":
+      for (const l of labels) await addNode(companyId, { id: `sys-${slug(l)}`, type: "system", label: l, detail: "Books kept here" }, "confirmed", "interview", "co", "records in");
+      break;
+    case "banks":
+      for (const l of labels) await addNode(companyId, { id: `bank-${slug(l)}`, type: "bank", label: l, detail: "Bank account" }, "confirmed", "interview", "co", "banks with");
+      break;
+    case "pains":
+      await hub("t-pains", "risk", "Where money leaks", "loses money at");
+      for (const l of labels) await leaf("t-pains", "risk", l, "risk");
+      break;
+    case "approver":
+      await addNode(companyId, { id: "role-approver", type: "role", label: labels[0], detail: "Approves payments and disputes" }, "confirmed", "interview", "co", "approved by");
+      await run("UPDATE kg_nodes SET label = ? WHERE company_id = ? AND id = 'role-approver'", labels[0], companyId);
+      break;
+    case "limit": {
+      const v = Number(picked[0] ?? 0);
+      await upsertNode(companyId, "pol-limit", "policy", v ? `Ask above ${inr(v)}` : "Always ask before acting", "Agents act on their own below this", "role-approver");
+      break;
     }
-    for (const id of out.confirm ?? []) await run("UPDATE kg_nodes SET status = 'confirmed' WHERE company_id = ? AND id = ?", companyId, id);
-  } else {
-    await heuristicExtract(companyId, meta.topic ?? "fact", text);
+    case "materiality": {
+      const v = Number(picked[0] ?? 0);
+      await upsertNode(companyId, "pol-materiality", "policy", v ? `Ignore differences under ${inr(v)}` : "Chase every difference", "Materiality", "co");
+      break;
+    }
+    case "gst":
+      await upsertNode(companyId, "pol-gst", "policy", labels[0], "When a supplier hasn’t filed GST", "co");
+      break;
+    case "msme":
+      for (const v of picked.filter((x) => x !== "none")) {
+        const vid = (await get<any>("SELECT id FROM kg_nodes WHERE company_id = ? AND type = 'vendor' AND label = ?", companyId, v))?.id ?? `v-${slug(v)}`;
+        await addNode(companyId, { id: vid, type: "vendor", label: v }, "confirmed", "interview", "co", "pays");
+        await run("UPDATE kg_nodes SET detail = 'MSME: pay within 45 days' WHERE company_id = ? AND id = ?", companyId, vid);
+        await addNode(companyId, { id: "pol-msme", type: "policy", label: "MSME: pay within 45 days", detail: "Sec 43B(h)" }, "confirmed", "interview", "co", "follows");
+        await run("INSERT OR IGNORE INTO kg_edges (company_id, src, dst, label) VALUES (?,?,?,?)", companyId, vid, "pol-msme", "covered by");
+      }
+      break;
+    case "close":
+      await upsertNode(companyId, "m-close", "metric", `Close takes ${labels[0].toLowerCase()}`, "Month-end close", "co");
+      break;
   }
-  // orphan nodes hang off the company
-  for (const n of await all<any>("SELECT id FROM kg_nodes WHERE company_id = ? AND id != 'co' AND id NOT IN (SELECT dst FROM kg_edges WHERE company_id = ?) AND id NOT IN (SELECT src FROM kg_edges WHERE company_id = ?)", companyId, companyId, companyId))
-    await run("INSERT OR IGNORE INTO kg_edges (company_id, src, dst, label) VALUES (?,?,?,?)", companyId, "co", n.id, "has");
   await emit(companyId, { type: "changed" });
   const added = (await all<any>("SELECT * FROM kg_nodes WHERE company_id = ?", companyId)).filter((n) => !before.has(n.id));
-  return { added };
+  return { added, effect: effectOf(qid, picked, labels, cat?.id) };
 }
 
-async function heuristicExtract(companyId: string, topic: string, text: string) {
-  const item = BANK.find((b) => b.topic === topic);
-  const type = item?.type ?? "fact";
-  const hub = `t-${topic}`;
-  const hubLabel = { model: "How money comes in", costs: "Where money goes", systems: "Systems of record", parties: "Key counterparties", disagree: "Where numbers disagree", approvals: "Approvals", tax: "Tax & compliance", precedent: "Past judgement calls" }[topic] ?? "Notes";
-  await addNode(companyId, { id: hub, type: topic === "approvals" ? "role" : topic === "precedent" ? "policy" : "process", label: hubLabel }, "confirmed", "interview", "co", item?.link ?? "has");
-  const parts = text.split(/,|;|\band\b|\n|\.(?:\s|$)/i).map((s) => s.trim()).filter((s) => s.length > 2 && s.length < 70).slice(0, 5);
-  for (const p of parts.length ? parts : [text.slice(0, 70)]) await addNode(companyId, { id: `${topic}-${slug(p)}`, type, label: p, detail: text }, "confirmed", "interview", hub, item?.link ?? "has");
+async function upsertNode(companyId: string, id: string, type: string, l: string, detail: string, linkTo: string) {
+  await addNode(companyId, { id, type, label: l, detail }, "confirmed", "interview", linkTo, "follows");
+  await run("UPDATE kg_nodes SET label = ?, detail = ? WHERE company_id = ? AND id = ?", l, detail, companyId, id);
+}
+
+/** One plain sentence: what this answer changes. */
+function effectOf(qid: string, picked: string[], labels: string[], catId?: string) {
+  const team = hireFromAnswer(qid, picked, labels, catId).map((a) => ARCHETYPES.find((x) => x.id === a)?.name).filter(Boolean);
+  const hires = team.length ? `I’ll add ${[...new Set(team)].join(", ")} to your team.` : "";
+  switch (qid) {
+    case "limit": return Number(picked[0]) ? `Rule drafted: agents act on their own up to ${inr(Number(picked[0]))} and ask you above it.` : "Rule drafted: agents always ask you before acting.";
+    case "materiality": return Number(picked[0]) ? `Rule drafted: differences under ${inr(Number(picked[0]))} are accepted and logged, not disputed.` : "Every difference will be chased.";
+    case "approver": return `Every approval will go to the ${labels[0]}. Agents can’t approve anything themselves.`;
+    case "gst": return `The GST desk will “${labels[0].toLowerCase()}” when a bill is missing from GSTR-2B.`;
+    case "msme": return picked.includes("none") ? "No MSME rules needed." : `${picked.length} supplier(s) marked MSME; their bills are never held in full.`;
+    default: return hires || "Added to your company map.";
+  }
+}
+
+/** Which agents an answer calls for. Deterministic: option → agents. */
+function hireFromAnswer(qid: string, picked: string[], labels: string[], catId?: string): string[] {
+  const cat = category(catId);
+  const text = labels.join(" ").toLowerCase();
+  const out: string[] = [];
+  if (qid === "pains") for (const p of picked) out.push(...(cat?.pains.find((x) => x.id === p)?.agents ?? []));
+  if (qid === "banks" && picked.length) out.push("bank_recon");
+  if (qid === "close" && !/under 3/i.test(text)) out.push("close_coordinator");
+  if (qid === "gst") out.push("tax_compliance");
+  if (qid === "msme" && !picked.includes("none")) out.push("tax_compliance");
+  if (qid === "revenue" || qid === "costs") {
+    const map: [RegExp, string][] = [
+      [/usage/, "revenue_assurance"], [/subscription/, "subscription_billing"], [/retainer|fixed-fee|hourly/, "project_billing"], [/amazon|flipkart|quick commerce|delivery apps|marketplace/, "marketplace_recon"],
+      [/own website|online orders/, "gateway_recon"], [/distributor|dealer/, "credit_controller"], [/insurance|tpa/, "insurance_claims"], [/course fees|instalment/, "fee_collection"], [/milestone/, "milestone_billing"],
+      [/interest income/, "loan_monitor"], [/gpu/, "compute_auditor"], [/cloud/, "cloud_cost"], [/software tools/, "saas_spend"], [/freelancer|contractor/, "contractor_payouts"], [/freight|shipping|cold-chain|courier/, "logistics_auditor"],
+      [/inventory|raw material|ingredients|packaging/, "inventory"], [/trade schemes/, "trade_scheme"], [/salar|staff|faculty|labour|drivers/, "payroll_checker"], [/exports|foreign/, "forex"], [/grant/, "grant_tracker"], [/machinery|equipment/, "fixed_assets"], [/cost of funds/, "covenant"],
+    ];
+    for (const [re, a] of map) if (re.test(text)) out.push(a);
+  }
+  // never hire a specialist outside the company's category
+  return out.filter((a) => { const x = ARCHETYPES.find((y) => y.id === a); return x && (!x.categories || !catId || x.categories.includes(catId)); });
 }
 
 /* ------------------------------------------------------------------ team */
 
+/**
+ * Proposes a team from three signals, strongest first: case kinds the data will
+ * produce (those seats are required), answers in the interview, then the
+ * category's usual seats. Specialists outside the category are never suggested
+ * unless the data itself needs them. Returns the whole catalog for browsing.
+ */
 export async function proposeTeam(companyId: string) {
   await loadRecords(companyId);
-  const c = await get<any>("SELECT * FROM companies WHERE id = ?", companyId);
+  const { cat } = await companyCat(companyId);
   const data = await dataSummary(companyId);
-  const kg = await all<any>("SELECT type, label, detail FROM kg_nodes WHERE company_id = ?", companyId);
-  const transcript = (await all<any>("SELECT content FROM messages WHERE company_id = ? AND scope = 'onboarding' AND role = 'user'", companyId)).map((m) => m.content).join(" ");
-  // which case kinds will actually occur, from the data
-  const caseKinds = new Set<string>();
+  const answers = await answersOf(companyId);
+  const qs = interview(cat?.id, await partiesInData(companyId));
+
+  const caseKinds = new Map<string, number>();
   for (const k of ["gpu_invoice_line", "customer_invoice", "purchase_invoice", "scheme_claim", "milk_bill", "freight_invoice"])
-    for (const r of records(companyId, k).slice(0, 50)) {
+    for (const r of records(companyId, k)) {
       const t = triggerFor(companyId, r);
-      if (t) caseKinds.add(t.kind);
+      if (t) caseKinds.set(t.kind, (caseKinds.get(t.kind) ?? 0) + 1);
     }
-  const needed = new Set<string>(["steward", "controls_lead"]);
-  caseKinds.forEach((k) => PIPELINES[k]?.forEach((role) => needed.add(role)));
-  const blob = `${c.name} ${c.industry} ${j<any>(c.profile, {}).summary ?? ""} ${transcript} ${kg.map((n) => `${n.label} ${n.detail ?? ""}`).join(" ")}`.toLowerCase();
-  const scored = ARCHETYPES.map((a) => {
-    const hits = a.keywords.filter((k) => blob.includes(k));
-    const fromData = needed.has(a.id);
-    return { a, score: (fromData ? 10 : 0) + hits.length, hits, fromData };
-  })
-    .filter((x) => x.score > 0 || ["steward", "controls_lead"].includes(x.a.id))
-    .sort((x, y) => y.score - x.score)
-    .slice(0, 9);
-  if (!scored.find((s) => s.a.id === "controls_lead")) scored.push({ a: ARCHETYPES.find((a) => a.id === "controls_lead")!, score: 0, hits: [], fromData: true });
-
-  let reasons: Record<string, string> = {};
-  const llm = await json(
-    z.object({ agents: capped(z.preprocess((v: any) => (v && typeof v === "object" ? { id: v.id ?? v.role ?? v.archetype, name: v.name, reason: v.reason ?? v.why } : v), z.object({ id: z.coerce.string(), name: z.string().nullish(), reason: z.string() })).catch(null as never), 12).transform((a) => a.filter(Boolean)) }),
-    `You form an autonomous finance agent team for a company. Given candidate roles, the data found and the interview, write a one-line reason per role that cites this company's specifics (counterparties, systems, pains). Optionally rename a role to fit the company. Keep ids unchanged. Shape: {"agents": [{"id": "<candidate id>", "name": "optional new name", "reason": "one line"}]}`,
-    JSON.stringify({ company: c.name, candidates: scored.map((s) => ({ id: s.a.id, name: s.a.name, role: s.a.role })), data, interview: transcript.slice(0, 3000) }),
-    700,
-  );
-  const names: Record<string, string> = {};
-  if (llm?.agents.length) for (const x of llm.agents) { reasons[x.id] = x.reason; if (x.name) names[x.id] = x.name; }
-  const sourceCount = (await all<any>("SELECT id FROM sources WHERE company_id = ?", companyId)).length;
-  if (!llm?.agents.length)
-    reasons = Object.fromEntries(
-      scored.map((s) => {
-        const d = data.find((x) => s.a.handles.some((h) => PIPELINES[h] && triggerKindOf(h) === x.kind));
-        const why = s.a.id === "steward" ? `${data.length} record types across ${sourceCount} sources need reconciling` : s.a.id === "controls_lead" ? "Keeps the rulebook and turns your corrections into rules" : d ? `${d.count} ${d.label.toLowerCase()}s from ${d.parties.slice(0, 3).join(", ") || "your sources"}` : s.fromData ? "Needed to act on the cases your data will produce" : `You mentioned ${s.hits.slice(0, 3).join(", ")}`;
-        return [s.a.id, why];
-      }),
-    );
-  await run("DELETE FROM agents WHERE company_id = ?", companyId);
-  const order = (id: string) => (id === "steward" ? -1 : id === "controls_lead" ? 98 : id === "liaison" || id === "credit_controller" ? 97 : 0);
-  scored.sort((x, y) => order(x.a.id) - order(y.a.id));
-  for (const [i, s] of scored.entries()) await addAgent(companyId, s.a.id, i, { name: names[s.a.id], reason: reasons[s.a.id] ?? s.a.role, approved: 0 });
-  return (await all<any>("SELECT * FROM agents WHERE company_id = ? ORDER BY seat", companyId)).map((a) => ({ ...a, tools: j(a.tools, []), icon: ARCHETYPES.find((x) => x.id === a.archetype)?.icon, recommended: needed.has(a.archetype) || scored.find((s) => s.a.id === a.archetype)!.score > 0 }));
+  const why = new Map<string, string>();
+  const strength = new Map<string, number>();
+  const add = (id: string, score: number, reason: string) => {
+    if ((strength.get(id) ?? -1) < score) { strength.set(id, score); why.set(id, reason); }
+  };
+  add("steward", 100, data.length ? `${data.length} kinds of records across your sources need one version of the truth` : "Keeps every source you connect mapped and in sync");
+  add("controls_lead", 100, "Applies the rulebook and asks you whenever a case is above your limit");
+  for (const [kind, n] of caseKinds) for (const role of PIPELINES[kind] ?? []) {
+    const lab = (KIND_LABEL[kind] ?? kind).toLowerCase();
+    add(role, 90, `Your data already has ${n} ${lab} case${n > 1 ? "s" : ""} for this seat to work`);
+  }
+  for (const a of answers) {
+    const q = qs.find((x) => x.id === a.qid);
+    if (!q) continue;
+    const labels = [...a.values.map((v) => label(q, v)), ...(a.other ? [a.other] : [])];
+    for (const id of hireFromAnswer(a.qid, a.values, labels, cat?.id)) {
+      const hit = labels.find((l) => hireFromAnswer(a.qid, q.options.filter((o) => o.label === l).map((o) => o.id), [l], cat?.id).includes(id)) ?? labels[0];
+      add(id, 70, `You said: “${hit}”`);
+    }
+  }
+  const pool = ARCHETYPES.filter((x) => !x.categories || !cat || x.categories.includes(cat.id) || strength.has(x.id));
+  const sourceNames = (await all<any>("SELECT name FROM sources WHERE company_id = ?", companyId)).map((x) => x.name);
+  const catalog = pool.map((x) => ({
+    archetype: x.id,
+    name: x.name,
+    role: x.role,
+    group: x.group,
+    color: x.color,
+    icon: x.icon,
+    tools: x.tools,
+    duty: x.duty,
+    recommended: strength.has(x.id),
+    required: (strength.get(x.id) ?? 0) >= 90,
+    reason: why.get(x.id) ?? (x.categories ? `Common in ${cat?.label ?? "companies like yours"}` : "Useful for any finance team"),
+  }));
+  catalog.sort((p, q) => (strength.get(q.archetype) ?? 0) - (strength.get(p.archetype) ?? 0));
+  void sourceNames;
+  return catalog;
 }
-
-const triggerKindOf = (caseKind: string) =>
-  ({ gpu_invoice: "gpu_invoice_line", api_billing: "customer_invoice", itc_risk: "purchase_invoice", three_way: "purchase_invoice", duplicate_invoice: "purchase_invoice", scheme_claim: "scheme_claim", milk_bill: "milk_bill", freight: "freight_invoice" })[caseKind];
 
 /* ------------------------------------------------------------------ policies from history */
 
 export async function minePolicies(companyId: string) {
   await loadRecords(companyId);
+  // rules you set in the interview
+  const answers = await answersOf(companyId);
+  const val = (qid: string) => answers.find((a) => a.qid === qid)?.values[0];
+  const addRule = async (key: string, kind: string, title: string, description: string, params: any, note: string) => {
+    if (await get("SELECT id FROM policies WHERE company_id = ? AND key = ?", companyId, key)) {
+      await run("UPDATE policies SET title = ?, description = ?, params = ?, evidence = ? WHERE company_id = ? AND key = ? AND status = 'PROPOSED'", title, description, JSON.stringify(params), JSON.stringify([{ note }]), companyId, key);
+      return;
+    }
+    const n = (await get<{ n: number }>("SELECT COUNT(*) n FROM policies WHERE company_id = ?", companyId))!.n;
+    await run("INSERT INTO policies (id, company_id, key, kind, title, description, params, status, origin, evidence, proposed_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      `POL-${String(n + 1).padStart(3, "0")}`, companyId, key, kind, title, description, JSON.stringify(params), "PROPOSED", "interview", JSON.stringify([{ note }]), `${companyId}:controls_lead`, now());
+  };
+  const lim = val("limit");
+  if (lim !== undefined) {
+    const v = Number(lim);
+    if (v) await addRule("*:limit", "*", `Act without asking up to ${inr(v)}`, `Agents settle cases up to ${inr(v)} on their own and log it. Above that they ask you.`, { mode: "auto_execute_below", value: v }, `You chose ${inr(v)} in onboarding`);
+    else await addRule("*:limit", "*", "Always ask me first", "Agents never act on a case without your approval.", { mode: "always_ask" }, "You chose “Always ask me” in onboarding");
+  }
+  const mat = Number(val("materiality") ?? 0);
+  if (mat) await addRule("*:materiality", "*", `Accept differences under ${inr(mat)}`, `Differences below ${inr(mat)} are accepted and logged instead of disputed.`, { mode: "accept_below", value: mat }, `You chose under ${inr(mat)} in onboarding`);
+  const gst = val("gst");
+  if (gst) await addRule("itc_risk:gst", "itc_risk", gst, "How the GST desk treats bills missing from GSTR-2B.", { mode: "note", bullets: [gst] }, "Your answer in onboarding");
   const hist = records(companyId, "ledger_history").map((r) => r.data);
   const out: any[] = [];
   const byKind = new Map<string, any[]>();
@@ -286,19 +360,23 @@ export async function minePolicies(companyId: string) {
 
 /* ------------------------------------------------------------------ finish */
 
-export async function finish(companyId: string, agentIds: string[], policyIds: string[], controllerName?: string) {
-  await run("UPDATE agents SET approved = 0 WHERE company_id = ?", companyId);
-  for (const id of agentIds) await run("UPDATE agents SET approved = 1 WHERE company_id = ? AND id = ?", companyId, id);
+export async function finish(companyId: string, archetypes: string[], policyIds: string[], controllerName?: string) {
+  await run("DELETE FROM agents WHERE company_id = ?", companyId);
+  const order = (id: string) => (id === "steward" ? -1 : id === "controls_lead" ? 98 : id === "liaison" || id === "credit_controller" ? 97 : 0);
+  const reasons = new Map((await proposeTeam(companyId)).map((a) => [a.archetype, a.reason]));
+  const picked = [...new Set(archetypes)].filter((a) => ARCHETYPES.some((x) => x.id === a)).sort((x, y) => order(x) - order(y));
+  for (const [i, a] of picked.entries()) await addAgent(companyId, a, i, { reason: reasons.get(a) });
   // the gateway's own needs: there is always a steward and a controls lead
   for (const must of ["steward", "controls_lead"]) if (!await get("SELECT id FROM agents WHERE company_id = ? AND archetype = ? AND approved = 1", companyId, must)) await addAgent(companyId, must, 99);
   for (const pid of policyIds) await run("UPDATE policies SET status = 'APPROVED', decided_by = 'human:controller' WHERE company_id = ? AND id = ?", companyId, pid);
   if (controllerName) await run("UPDATE companies SET controller = ? WHERE id = ?", controllerName, companyId);
   const c = await get<any>("SELECT * FROM companies WHERE id = ?", companyId);
+  const cat = category(c.category);
   const p = j<any>(c.profile, {});
   const data = await dataSummary(companyId);
-  await run("UPDATE companies SET onboarded = 1, profile = ? WHERE id = ?", JSON.stringify({ ...p, metricsTitle: "Records under watch", period: new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }), metrics: undefined, asks: ["Where are we losing money?", "What needs my approval?", "Which source do you trust least?"], dataFound: data }), companyId);
+  await run("UPDATE companies SET onboarded = 1, profile = ? WHERE id = ?", JSON.stringify({ ...p, metricsTitle: "Records under watch", period: new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" }), metrics: undefined, asks: ["Where are we losing money?", "What needs my approval?", "Which source do you trust least?", cat?.physical ? "Are freight bills in line with trips?" : "Which vendors cost us the most?"], dataFound: data }), companyId);
   for (const s of await all<any>("SELECT id, name FROM sources WHERE company_id = ?", companyId)) await addNode(companyId, { id: `src-${slug(s.name)}`, type: "system", label: s.name, detail: "Connected source" }, "confirmed", "connector", "co", "records in");
-  await audit(companyId, "human:controller", "finish_onboarding", companyId, { agents: agentIds, policies: policyIds });
+  await audit(companyId, "human:controller", "finish_onboarding", companyId, { agents: picked, policies: policyIds });
   const created = await detect(companyId);
   await emit(companyId, { type: "changed" });
   return { created };

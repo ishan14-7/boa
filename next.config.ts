@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   // sample packs are read from disk by the onboarding API, so ship them inside the functions
   outputFileTracingIncludes: {
     "/api/onboard/[id]/source": ["./public/samples/**/*"],
+    "/api/c/[id]/trail": ["./public/samples/**/*"],
   },
   turbopack: {
     rules: {

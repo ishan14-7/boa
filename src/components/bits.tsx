@@ -21,7 +21,7 @@ export function AgentAvatar({ icon, color, size = 40, status, role }: { icon: st
     const mood = status === "working" ? "working" : status === "waiting" ? "waiting" : "idle";
     return (
       <div className="relative shrink-0 rounded-[30%]" style={{ width: size, height: size, background: `color-mix(in srgb, ${color} 14%, var(--panel))` }}>
-        <Pixel role={role} size={size} mood={size >= 32 ? mood : "idle"} />
+        <Pixel role={role} color={color} size={size} mood={size >= 32 ? mood : "idle"} />
         {status && status !== "idle" && size >= 24 && (
           <span
             className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white"
