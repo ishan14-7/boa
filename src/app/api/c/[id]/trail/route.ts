@@ -12,7 +12,7 @@ function locate(companyId: string, ext: string) {
   if (!/^[a-z]+$/.test(companyId) || !fs.existsSync(dir)) return null;
   for (const f of fs.readdirSync(dir)) {
     if (!/\.(csv|json|xml|md)$/.test(f)) continue;
-    const lines = fs.readFileSync(path.join(dir, f), "utf8").split("\n");
+    const lines = fs.readFileSync(path.join(dir, f), "utf8").split(/\r?\n/);
     const i = lines.findIndex((l) => l.includes(ext));
     if (i >= 0) return { file: f, row: i + 1, line: lines[i].slice(0, 400), header: f.endsWith(".csv") ? lines[0] : null, url: `/samples/${companyId}/${f}` };
   }
