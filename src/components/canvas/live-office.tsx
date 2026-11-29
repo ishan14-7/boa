@@ -77,6 +77,11 @@ export function LiveOffice({ snap, handoffs, toast, selectedAgent, onAgent, onOp
     if (handoffs.length > printed.current) { printed.current = handoffs.length; setPrinting((n) => n + 1); }
   }, [handoffs.length]);
 
+  // idle teammates chat between cases, so the floor feels alive
+  const CHAT = ["chai at 4?", "that GSTIN looks odd", "all tied out!", "who has PO-1187?", "close is near", "rupees match rupees", "ping me on duplicates", "nice catch!"];
+  const [chat, setChat] = useState<{ id: string; text: string; until: number } | null>(null);
+  const idle = useRef<string[]>([]);
+
   const places = useMemo<Place[]>(() => {
     const sorted = [...snap.agents].sort((a, b) => GROUP_ORDER.indexOf(a.group ?? "Core") - GROUP_ORDER.indexOf(b.group ?? "Core"));
     const three = sorted.length > 8;
@@ -86,6 +91,16 @@ export function LiveOffice({ snap, handoffs, toast, selectedAgent, onAgent, onOp
       return { id: agent.id, cx: ROW_CX[row][i % 4], top: tops[row], agent, kind: KINDS[agent.archetype] ?? CYCLE[i % CYCLE.length] };
     });
   }, [snap.agents]);
+  useEffect(() => { idle.current = snap.agents.filter((a) => a.status === "idle").map((a) => a.id); }, [snap.agents]);
+  useEffect(() => {
+    const t = setInterval(() => {
+      const pool = idle.current;
+      if (!pool.length) return;
+      setChat({ id: pool[Math.floor(Math.random() * pool.length)], text: CHAT[Math.floor(Math.random() * CHAT.length)], until: Date.now() + 3200 });
+    }, 4800);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const youTop = snap.agents.length > 8 ? 148 : 140;
   const YOU = { cx: 44, top: youTop };
 
@@ -172,9 +187,9 @@ export function LiveOffice({ snap, handoffs, toast, selectedAgent, onAgent, onOp
               if (away || walking.has(p.id)) return null;
               const cheer = (cheers[p.id] ?? 0) > now;
               const busy = a.status === "working";
-              const say = cheer ? "Case closed!" : busy && a.current ? clip(a.current.title, 30) : null;
+              const say = cheer ? "Case closed!" : busy && a.current ? clip(a.current.title, 30) : chat && chat.id === p.id && chat.until > now ? chat.text : null;
               return (
-                <Person key={p.id} x={p.cx - 8} y={p.top + 3} px={px} say={say} sayTone={cheer ? "good" : "work"}>
+                <Person key={p.id} x={p.cx - 8} y={p.top + 3} px={px} say={say} sayTone={cheer ? "good" : busy ? "work" : "work"}>
                   <Pixel role={a.archetype} color={a.color} size={px(16)} mood={cheer ? "cheer" : busy ? "working" : "idle"} />
                 </Person>
               );

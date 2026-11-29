@@ -9,7 +9,7 @@
 | Deliverable | Where |
 |---|---|
 | Live prototype (no login) | https://boa-lake.vercel.app — try `/c/amul`, `/c/sarvam`, `/onboard` |
-| Presentation deck (PDF) | [`deck/boa-deck.pdf`](deck/boa-deck.pdf), 16 slides mapped to the judging criteria |
+| Presentation deck (PDF) | [`deck/boa-deck.pdf`](deck/boa-deck.pdf), 12 slides, told as a story (a pantry, some mice, and Bo the boa), mapped to the judging criteria |
 | Demo video (55s) | [`deck/boa-demo.mp4`](deck/boa-demo.mp4), silent cut in [`deck/boa-demo-silent.mp4`](deck/boa-demo-silent.mp4) |
 | Architecture diagram (editable Excalidraw + PNG) | [`docs/architecture.excalidraw`](docs/architecture.excalidraw), [`docs/architecture.png`](docs/architecture.png) |
 | Presenter guide and judge Q&A | [`deck/PRESENTING.md`](deck/PRESENTING.md) |
@@ -37,7 +37,10 @@ cp .env.example .env.local   # add NVIDIA_API_KEY (build.nvidia.com) — optiona
 npm run dev                  # http://localhost:3000
 ```
 
-- `/c/sarvam` and `/c/amul` are the live demo companies. Records arrive every ~9 s, and **Simulate event** adds more.
+- `/c/sarvam` and `/c/amul` are the live demo companies, shown as a pixel office: agents sit at desks, walk papers to each other, and queue at your desk when something needs you. Records arrive every few seconds.
+- The **[ ] ascii** button (top bar, on every page) re-skins the whole product, office included, as a green terminal. It is remembered per browser.
+- **Bo** is the mascot (`src/components/mascot.tsx`): a boa constrictor who watches the books and never eats the grain.
+- On onboarding's questions step, **Skip to your team** jumps straight to the team (for the demo companies it fills typical answers first).
 - `/onboard` onboards a new company. Pick **Sarvam AI** or **Amul** to replay their onboarding from the sample files in `public/samples/`, or bring your own files.
 - **Reset demo** reseeds a demo company.
 

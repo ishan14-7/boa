@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BookCheck, ChevronDown, Cpu, Inbox, KanbanSquare, Loader2, Network, Plus, RotateCcw, ShieldCheck, Workflow } from "lucide-react";
 import { Logo } from "@/components/bits";
+import { AsciiOffice } from "@/components/canvas/ascii-office";
 import { LiveOffice } from "@/components/canvas/live-office";
+import { ThemeToggle, useTheme } from "@/components/theme";
 import { CasePanel } from "@/components/case-panel";
 import { CommandPanel } from "@/components/command-panel";
 import { AgentPanel, Audit, Board, KnowledgeGraph, Rules } from "@/components/views";
@@ -31,6 +33,10 @@ const MOBILE_TABS = [
 ] as const;
 
 export function Workspace({ id }: { id: string }) {
+  return <WorkspaceInner id={id} />;
+}
+
+function WorkspaceInner({ id }: { id: string }) {
   const { snap, handoffs, toast, refresh, version } = useCompany(id);
   const router = useRouter();
   const params = useSearchParams();
@@ -40,6 +46,8 @@ export function Workspace({ id }: { id: string }) {
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
   const [menu, setMenu] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [theme] = useTheme();
+  const Office = theme === "ascii" ? AsciiOffice : LiveOffice;
 
   useEffect(() => {
     api<{ companies: { id: string; name: string; onboarded: number }[] }>("/api/companies").then((r) => setCompanies(r.companies.filter((c) => c.onboarded))).catch(() => {});
@@ -79,6 +87,7 @@ export function Workspace({ id }: { id: string }) {
           <span className="hidden items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[11px] text-ink-3 xl:flex" title="Model powering explanations, interviews and free-text scenarios">
             <Cpu className="h-3 w-3" /> {snap.llm}
           </span>
+          <ThemeToggle />
           {snap.company.simulated && (
             <button
               onClick={async () => {
@@ -100,7 +109,7 @@ export function Workspace({ id }: { id: string }) {
       <div className="flex min-h-0 flex-1">
         <main className="min-w-0 flex-1">
           {(tab === "canvas" || tab === "inbox") && (
-            <LiveOffice
+            <Office
               snap={snap}
               handoffs={handoffs}
               toast={toast}

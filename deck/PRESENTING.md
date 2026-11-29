@@ -1,46 +1,41 @@
 # Presenting boa (5½ minutes)
 
-Judging order: **problem → solution → live demo → technical → impact.** The deck and this script follow it.
+Judging order: **problem → solution → live demo → technical → impact.** The deck (12 slides) tells it as a story: a pantry, some mice, and a boa.
 
 ## Before you walk on (2 minutes)
-- [ ] Open the live site and the deck (PDF, full screen) side by side. Have `deck/boa-demo.mp4` open as a fallback.
-- [ ] On `/c/amul`, press **Reset demo**, then wait about 40 seconds. You want **3 or more decisions waiting** and a few agents busy.
-- [ ] Check the screen share, volume off on the video, and that `Shree Krishna Distributors … ₹63.8K` is in the right-hand list.
-- [ ] If the venue wifi is bad, run it locally (`npm run dev`, then `/c/amul`) or play the video.
+- [ ] Run it locally with the model on: put `NVIDIA_API_KEY=...` in `.env.local` (git-ignored), then `npm run dev` and open `/c/amul`. Or use the deployed site.
+- [ ] Press **Reset demo**, then wait about 40 seconds so 3+ decisions are waiting and a few agents are busy.
+- [ ] Have the deck (`deck/boa-deck.pdf`) full screen in one window and the browser in another. Keep `deck/boa-demo.mp4` ready as a fallback.
+- [ ] Check that `Shree Krishna Distributors, ₹63.8K` is in the right-hand list.
 
 ## Timeline
 
 | Time | Slide | Say | Do |
 |---|---|---|---|
-| 0:00–0:35 | **2 · Problem** | Intro script: "Every finance team spends its day asking one thing: do the numbers agree?…" | Slide 2, then slide 3 on "duplicate bills, overcharges, stuck tax credit" |
-| 0:35–1:00 | **4 · Solution** | "boa is a board of agents. It learns your company, forms the team it needs, finds money that is leaking, and **asks before it acts**." Point to the four cards. | Slide 4, then slide 5 |
-| 1:00–3:50 | **5 · Live demo** | See below | Switch to the browser. Slides 6–10 are the backup if the site fails. |
-| 3:50–4:25 | **11 · Architecture** | "Top to bottom: the controller and app, the runtime, then **one gateway** every write must pass, a hash-chained audit log, and a database. The model is dashed because it is optional." | Back to the deck, slide 11 |
-| 4:25–5:00 | **12–13 · Code** | Slide 12: "money math is plain arithmetic, no model." Slide 13: "the whole guardrail model fits on one screen." | Slides 12 and 13, 15 seconds each |
-| 5:00–5:25 | **14–15 · Tech and proof** | Stack and NIM model in one line. "24 of 24 on planted cases. It proves the plumbing, not model judgement." | Slides 14, 15 |
-| 5:25–5:45 | **16 · Impact** | Originality, practical value, impact, and the next step | Slide 16, finish on the link |
+| 0:00–0:30 | **1–2 · Cover, pantry** | "This is boa, and that's Bo. Let me tell you a very short story. A farmer kept grain in a barn. Every night a few mice took a few kernels. Never enough to notice. Never stopping." | Cover, then slide 2. Smile, pause. |
+| 0:30–1:00 | **3 · Problem** | "In finance, the mice have invoices. A duplicate bill, a milk bill above the lab test, freight with no trip behind it, GST credit stuck. Each is a few lakh. They live in four or five systems, so checking is manual, and the leak is silent." | Slide 3 |
+| 1:00–1:30 | **4 · Bo** | "Enter Bo. She doesn't eat the grain. She watches every corner, she never touches the grain, and she tells the farmer first. That is boa: agents read everything, can't approve anything, and ask you first." | Slide 4 |
+| 1:30–4:00 | **5–7 · Live demo** | See below | Switch to the browser (slides 5 and 7 are the backup if the site fails) |
+| 4:00–4:45 | **8–10 · Architecture and code** | "Plain English: data comes in, agents work it, and everything passes one gate and is written in ink." Slide 9: "the math is plain arithmetic, no model." Slide 10: "the whole guardrail model fits on one screen." | 15 seconds each |
+| 4:45–5:15 | **11 · Stack and proof** | "Code does the math, the model does the talking, a test suite keeps both honest. 24 of 24 on planted cases. It proves the plumbing, not model judgement." | Slide 11 |
+| 5:15–5:40 | **12 · Impact** | Originality, practical value, impact. "Trust is the product." End on the link. | Slide 12 |
 
-Cut if you are short on time: slides 3, 9, 10 and 14 (the notes on each cover them in a sentence).
+Cut if you're short on time: slide 9 or 10 (the notes cover them in a sentence), and the ASCII flip in the demo.
 
-## The demo (about 3 minutes)
+## The demo (about 2½ minutes)
 
 | # | On screen | Say |
 |---|---|---|
-| 1 | `/c/amul`: the pixel office. Hover a few desks. | "This is a simulated dairy. Eight agents at their desks: a data steward, a payables matcher, a milk-procurement auditor. When they're working, they say what they're on." |
-| 2 | Point at **Your desk · N waiting** and the agent standing there holding a paper. | "When something needs a human, the agent **walks to my desk**. The agents never approve anything themselves." |
-| 3 | Click **Shree Krishna Distributors, ₹63.8K** in the right panel. Scroll down. | "The distributor claimed 2,400 cases. The system that records real sales shows 1,650. **₹63,750 isn't supported**, and it tells me *which source it trusted and why*. Every number traces back to a file." |
-| 4 | Click **Yes, but…** Type: *Yes, but give them 5% grace. The DMS misses van sales.* Press **Send to agent**. | "I don't have to approve or reject. I say **yes, but** in plain words. The team reworks the plan, and drafts the credit note and the letter." |
-| 5 | Open **Rulebook**. Click **Approve rule** on the proposed 5% grace rule. | "That was the second time I made the same call, so the Controls Lead proposed a **rule**. Only rules I approve are ever used. From now on this kind of claim settles on its own." |
-| 6 | Open **Audit trail**, click **Test the guardrails**. | "Now I'll make the agents misbehave. Approve their own request. Post a ledger entry they have no tool for. Cite a policy that doesn't exist. **All refused, and all logged** in a hash-chained trail." |
-| 7 | (If time) **Ask** box: *Which distributors over-claim most?* Or the **Knowledge graph** tab. | "I can also just ask the books a question." |
+| 1 | `/c/amul`: the pixel office. Hover a few desks. | "A simulated dairy. Eight agents at their desks. When they work, they say what they're on." |
+| 2 | Point at **Your desk · N waiting** and the agent standing there holding a paper. | "When something needs a human, the agent **walks to my desk**. Agents can never approve." |
+| 3 | Click **[ ] ascii** in the top bar, wait two seconds, click it again. | "Same office, same live data, as a terminal. One click." *(optional, 10 seconds)* |
+| 4 | Click **Shree Krishna Distributors, ₹63.8K**. Scroll. | "Claimed 2,400 cases, the sales system shows 1,650. **₹63,750 not supported**, and it tells me which source it trusted and why." |
+| 5 | Click **Yes, but…** Type: *Yes, but give them 5% grace. The DMS misses van sales.* Press **Send to agent**. | "I don't approve or reject. I say yes-but in plain words. The team reworks the plan and drafts the letter." |
+| 6 | Open **Rulebook**, click **Approve rule**. | "Second time I made that call, so it proposed a **rule**. I approve it. Next time this settles itself." |
+| 7 | Open **Audit trail**, click **Test the guardrails**. | "Now I make the agents misbehave. Approve their own request. Post without the tool. Cite a policy that doesn't exist. **Refused, and logged.**" |
+| 8 | (If time) Ask box: *Which distributors over-claim most?* | "I can ask the books a question." |
 
-**If something breaks:** say "let me show you the recording", play `boa-demo.mp4`, and keep talking over it. Don't debug on stage.
-
-## Say it in one line each
-- **Problem:** the evidence for one payment sits in four or five systems, so checking is partial.
-- **Solution:** an autonomous finance team that explains every call and asks before it acts.
-- **Technical:** the model writes and explains; code does the money, the matching and the permissions.
-- **Impact:** any company with records in more than one place, starting with Indian finance (GST, TDS, Tally).
+**If something breaks:** say "let me show you the recording", play `boa-demo.mp4`, and keep talking over it.
 
 ## Do not say
 - Any savings number. The data is simulated.

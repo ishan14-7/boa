@@ -1,9 +1,10 @@
 <section id="arch" data-transition="fade">
 <p class="eyebrow">4 · Technical implementation · Architecture</p>
 <h2>How the system fits together.</h2>
-<div class="row" style="margin-top: 30px; gap: 56px; align-items: flex-start;">
-<div class="shot rise" style="width: 860px; height: 604px; background:#FFFFFF;"><img src="/_blob/59bef8bf1c38d5598eb800e1bbff03c2" alt="Architecture diagram: web app, runtime, checks, agents, gateway, audit log, language model, learning, rulebook and database" style="width:860px; height:604px; object-fit:contain;"></div>
-<div class="col" style="width: 748px; gap: 14px;">
+<p class="plain">In plain English: data comes in, agents work it, and everything they do passes one gate and is written in ink.</p>
+<div class="row" style="margin-top: 26px; gap: 56px; align-items: flex-start;">
+<div class="shot rise" style="width: 770px; height: 541px; background:#FFFFFF;"><img src="/_blob/59bef8bf1c38d5598eb800e1bbff03c2" alt="Architecture diagram: web app, runtime, checks, agents, gateway, audit log, language model, learning, rulebook and database" style="width:770px; height:541px; object-fit:contain;"></div>
+<div class="col" style="width: 838px; gap: 14px;">
 <div class="card rise" style="--i:1; padding: 22px 30px;"><h3 class="ct" style="font-size:32px;">Code decides, the model explains</h3><p class="cb" style="font-size:25px;">Matching and money math run in checks.ts. The model only writes and explains, and every call has a fallback.</p></div>
 <div class="card rise" style="--i:2; padding: 22px 30px; border-color:#E8702A;"><h3 class="ct" style="font-size:32px;">One gateway for every write</h3><p class="cb" style="font-size:25px;">authorize() checks tools, limits, maker-checker and cited policies, then seals the result into the audit chain.</p></div>
 <div class="card rise" style="--i:3; padding: 22px 30px;"><h3 class="ct" style="font-size:32px;">Built for serverless</h3><p class="cb" style="font-size:25px;">No background worker. Open tabs poll events, and each request pumps due cases under a per-case lease.</p></div>

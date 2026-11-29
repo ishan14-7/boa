@@ -145,3 +145,67 @@ h1, h2, h3 { letter-spacing: -0.035em; }
 .bubble { position: relative; }
 .bubble::after { content: ""; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%) rotate(45deg); width: 9px; height: 9px; background: inherit; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .px-body { animation: none !important; } }
+
+/* Bo the boa */
+@keyframes bo-sway { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-0.35px); } }
+@keyframes bo-blink { 0%,90%,100% { opacity: 0; } 93%,97% { opacity: 1; } }
+@keyframes bo-flick { 0%,70%,100% { opacity: 0; } 76%,90% { opacity: 1; } }
+.bo-sway { animation: bo-sway 2.6s steps(2) infinite; }
+.bo-blink { animation: bo-blink 4.4s step-end infinite; }
+.bo-flick { animation: bo-flick 3.6s step-end infinite; }
+
+/* ---------- ASCII terminal theme: html[data-theme="ascii"] re-skins the whole app through the same tokens ---------- */
+html[data-theme="ascii"] {
+  --paper: #0b0d0a;
+  --panel: #10150e;
+  --ink: #cfe3c4;
+  --ink-2: #a3bb98;
+  --ink-3: #6f8467;
+  --line: #243020;
+  --line-2: #38492f;
+  --lime: #7bdc65;
+  --lime-ink: #07100500;
+  --violet: #c4b5fd;
+  --violet-soft: #1d1a2e;
+  --night: #070906;
+  --saffron: #ffb347;
+  --saffron-soft: #2a1f0c;
+  --teal: #67e8f9;
+  --teal-soft: #0c2427;
+  --leaf: #7bdc65;
+  --leaf-soft: #112612;
+  --rose: #ff6b6b;
+  --rose-soft: #2c1212;
+  --indigo: #93c5fd;
+  --graph-glow: #16200f;
+  color-scheme: dark;
+}
+html[data-theme="ascii"],
+html[data-theme="ascii"] body,
+html[data-theme="ascii"] button,
+html[data-theme="ascii"] input,
+html[data-theme="ascii"] textarea,
+html[data-theme="ascii"] select,
+html[data-theme="ascii"] h1, html[data-theme="ascii"] h2, html[data-theme="ascii"] h3,
+html[data-theme="ascii"] [style*="--font-display"],
+html[data-theme="ascii"] .font-display,
+html[data-theme="ascii"] .font-serif-i {
+  font-family: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-style: normal;
+  letter-spacing: 0 !important;
+}
+html[data-theme="ascii"] [class*="rounded"] { border-radius: 2px !important; }
+html[data-theme="ascii"] [class*="shadow"] { box-shadow: none !important; }
+html[data-theme="ascii"] .bg-white, html[data-theme="ascii"] [class*="bg-white"] { background-color: var(--panel) !important; }
+html[data-theme="ascii"] .text-white { color: var(--ink) !important; }
+html[data-theme="ascii"] .bg-ink { background-color: var(--lime) !important; color: #07100a !important; }
+html[data-theme="ascii"] .bg-ink * , html[data-theme="ascii"] .bg-ink.text-white { color: #07100a !important; }
+html[data-theme="ascii"] .bg-lime { color: #07100a !important; }
+html[data-theme="ascii"] button, html[data-theme="ascii"] a { text-decoration: none; }
+html[data-theme="ascii"] .canvas-bg, html[data-theme="ascii"] .grid-lines { background-image: radial-gradient(rgba(123,220,101,.10) 1px, transparent 1px); background-size: 18px 18px; }
+html[data-theme="ascii"] ::selection { background: #7bdc65; color: #07100a; }
+/* phosphor glow and faint scanlines */
+html[data-theme="ascii"] body { text-shadow: 0 0 6px rgba(123,220,101,.18); }
+html[data-theme="ascii"] body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.10) 3px); mix-blend-mode: multiply; }
+/* pixel people turn into green-screen characters */
+html[data-theme="ascii"] svg[style*="pixelated"] { filter: grayscale(1) sepia(1) hue-rotate(55deg) saturate(2.6) brightness(1.1); }

@@ -28,6 +28,13 @@ const IMAGES = {
   "c4c675c9136488ba1ee1fcd702cdc123": "../../../deck/assets/app-graph.jpg",
   "6638d70f9df63071d09c2a4ec2acde39": "../../../deck/assets/app-board.jpg",
   "59bef8bf1c38d5598eb800e1bbff03c2": "../../../docs/architecture.png",
+  "41b2f35d53542c934340966c63dc6753": "../../../deck/assets/bo.png",
+  "c0436a22c4b64ce33d2c638d460a682e": "../../../deck/assets/mouse.png",
+  "537dc350b37e038a86da1432474531c1": "../../../deck/assets/land-hero.jpg",
+  "0fdb5a90715f6851ca385bd92d8ba119": "../../../deck/assets/office-px.jpg",
+  "b7f7d59c7ba335b729860e35361aef29": "../../../deck/assets/office-ascii.jpg",
+  "f3d659b20e845d0a3ce5a74ffdba7676": "../../../deck/assets/land-ascii.jpg",
+  "b78bf558dece2dacd9c9454267d7360b": "../../../deck/assets/app-case.jpg",
 };
 
 const ICONS = {
@@ -69,6 +76,7 @@ section { position: relative; width: 1920px; height: 1080px; box-sizing: border-
 aside { display: none; }
 * { animation: none !important; }
 x-shape { display: block; }
+x-shape[kind="ellipse"] { border-radius: 50%; }
 x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%, 60% 100%, 60% 70%, 0 70%); }
 x-shape[kind="arrow-down"] { clip-path: polygon(30% 0, 70% 0, 70% 60%, 100% 60%, 50% 100%, 0 60%, 30% 60%); }
 </style></head><body>

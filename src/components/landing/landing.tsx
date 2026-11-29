@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, Check, FileSpreadsheet, FileText, Lock, MessageSquareQuote, Plus, Scale, ShieldCheck, X } from "lucide-react";
 import { Logo } from "@/components/bits";
 import { Pixel } from "@/components/pixel";
+import { AsciiBoa, BoaMascot, PixelMouse } from "@/components/mascot";
+import { ThemeToggle, useTheme } from "@/components/theme";
 import { cn } from "@/lib/format";
 import { CountUp, Eyebrow, Reveal, useSeen } from "./ui";
 
@@ -22,6 +24,7 @@ export function Landing({ roles, demos, connectors, yours }: Props) {
       <Hero roles={roles} />
       <Connectors connectors={connectors} />
       <Statement />
+      <Story />
       <Bento />
       <HowItWorks />
       <Explain />
@@ -56,6 +59,7 @@ function Nav() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <ThemeToggle dark={!scrolled} />
           <Link href="/c/sarvam" className={cn("hidden rounded-full px-4 py-2 text-[14px] transition sm:block", scrolled ? "text-ink-2 hover:text-ink" : "text-white/80 hover:text-white")}>Live demo</Link>
           <Link href="/onboard" className="rounded-full bg-lime px-4 py-2 text-[14px] font-medium text-lime-ink transition hover:brightness-95">Get started</Link>
         </div>
@@ -79,6 +83,7 @@ function Hero({ roles }: { roles: Role[] }) {
         <div className="grid-lines absolute inset-0 [mask-image:radial-gradient(ellipse_at_50%_30%,black_20%,transparent_75%)]" />
       </div>
       <div className="relative mx-auto max-w-5xl px-5 text-center">
+        <Bo />
         <div className="fade-up" style={{ animationDuration: "0.8s" }}>
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[12.5px] text-white/80 backdrop-blur">
             <span className="rounded-full bg-lime px-1.5 py-0.5 text-[10.5px] font-semibold text-lime-ink">NEW</span>
@@ -683,3 +688,64 @@ function Footer() {
   );
 }
 
+
+/* ------------------------------------------------------------------ Bo and the story */
+
+function Bo() {
+  const [theme] = useTheme();
+  return (
+    <div className="fade-up mb-5 flex items-end justify-center gap-3" style={{ animationDuration: "0.8s" }}>
+      {theme === "ascii" ? <AsciiBoa className="text-[11px] text-lime" /> : <BoaMascot size={118} />}
+      <div className="relative mb-9 rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-left text-[13px] text-white/85 backdrop-blur">
+        hi, I’m Bo. I watch the books.
+        <span className="absolute -left-1.5 bottom-3 h-3 w-3 rotate-45 border-b border-l border-white/20 bg-white/10" />
+      </div>
+    </div>
+  );
+}
+
+function Story() {
+  const [theme] = useTheme();
+  const ascii = theme === "ascii";
+  return (
+    <section className="border-y border-line bg-paper py-20 md:py-28">
+      <div className="mx-auto max-w-6xl px-5 md:px-8">
+        <Eyebrow>A short story</Eyebrow>
+        <h2 className="font-display mt-3 max-w-3xl text-[34px] leading-[1.02] md:text-[52px]">Why a boa, of all things?</h2>
+        <div className="mt-12 grid gap-4 md:grid-cols-3">
+          <Reveal>
+            <div className="flex h-full flex-col rounded-3xl border border-line bg-panel p-6">
+              <div className="grid h-40 place-items-center rounded-2xl bg-saffron-soft">
+                <div className="flex items-end gap-3">
+                  <PixelMouse size={52} /><PixelMouse size={40} className="-scale-x-100" /><PixelMouse size={46} />
+                </div>
+              </div>
+              <div className="mono-label mt-5 text-ink-3">once upon a pantry</div>
+              <p className="mt-2 text-[16px] leading-relaxed text-ink-2">A farmer kept grain in a barn. Every night, mice took a few kernels. Never enough to notice. Never stopping.</p>
+            </div>
+          </Reveal>
+          <Reveal delay={120}>
+            <div className="flex h-full flex-col rounded-3xl border border-line bg-panel p-6">
+              <div className="grid h-40 place-items-center rounded-2xl bg-leaf-soft">
+                {ascii ? <AsciiBoa className="text-[10px] text-leaf" /> : <BoaMascot size={150} />}
+              </div>
+              <div className="mono-label mt-5 text-ink-3">enter Bo</div>
+              <p className="mt-2 text-[16px] leading-relaxed text-ink-2">She doesn’t eat the grain. She coils around the barn, watches every corner, and when a mouse shows up she holds still and tells the farmer first.</p>
+            </div>
+          </Reveal>
+          <Reveal delay={240}>
+            <div className="flex h-full flex-col rounded-3xl border border-line bg-panel p-6">
+              <div className="grid h-40 place-items-center rounded-2xl bg-teal-soft">
+                <div className="flex items-end gap-2">
+                  {["steward", "ap_matcher", "tax_compliance", "controls_lead"].map((r) => <Pixel key={r} role={r} size={54} mood="working" />)}
+                </div>
+              </div>
+              <div className="mono-label mt-5 text-ink-3">your books, same story</div>
+              <p className="mt-2 text-[16px] leading-relaxed text-ink-2">Duplicate bills, overbilling and stuck tax credit are the mice. boa’s agents watch every record, squeeze out the leaks, and never touch a rupee without your OK.</p>
+            </div>
+          </Reveal>
+        </div>
+      </div>
+    </section>
+  );
+}

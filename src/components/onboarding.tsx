@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Database, Download, FileSpreadsheet, FileText, Globe, Link2, Loader2, Lock, Search, Sparkles, StickyNote, Upload, Wand2, X } from "lucide-react";
 import { AgentAvatar, Logo } from "@/components/bits";
 import { KGGraph, type KGNode } from "@/components/graph/kg-graph";
+import { ThemeToggle } from "@/components/theme";
 import { api } from "@/lib/client";
 import { CATEGORIES, CONNECTORS, type Connector, type Question } from "@/lib/catalog";
 import { cn } from "@/lib/format";
@@ -72,6 +73,7 @@ export function Onboarding() {
             </span>
           ))}
         </div>
+        <ThemeToggle className="ml-auto" />
       </header>
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <div className="scroll-thin min-h-0 w-full flex-1 overflow-y-auto bg-panel md:w-[600px] md:flex-none md:shrink-0 md:border-r md:border-line">

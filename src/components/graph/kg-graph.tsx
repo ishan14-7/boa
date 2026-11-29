@@ -205,7 +205,7 @@ export function KGGraph({
   const selLinks = sel ? edges.filter((e) => e.src === sel.id || e.dst === sel.id) : [];
 
   return (
-    <div className="relative h-full w-full overflow-hidden" style={{ background: "radial-gradient(circle at 50% 40%, #fffdf8 0%, var(--paper) 70%)" }}>
+    <div className="relative h-full w-full overflow-hidden" style={{ background: "radial-gradient(circle at 50% 40%, var(--graph-glow, #fffdf8) 0%, var(--paper) 70%)" }}>
       <div className="pointer-events-none absolute inset-0 opacity-60" style={{ backgroundImage: "linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px)", backgroundSize: "40px 40px", maskImage: "radial-gradient(circle at 50% 50%, black 30%, transparent 80%)" }} />
       <div ref={host} className="absolute inset-0">
         <ForceGraph2D

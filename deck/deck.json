@@ -14,41 +14,37 @@
   "title": "boa — an autonomous finance team",
   "order": [
     "cover",
+    "story1",
     "problem",
-    "leaks",
-    "what",
+    "story2",
+    "office",
     "demo",
-    "canvas",
     "case",
-    "gateway",
-    "learn",
-    "tour",
     "arch",
     "flow1",
     "flow2",
-    "tech",
-    "proof",
+    "techproof",
     "impact"
   ],
   "sections": {
     "s1": {
-      "description": "Problem statement: who faces it and why it matters.",
+      "description": "The story: a pantry, mice, and the problem in finance.",
       "start": "cover"
     },
     "s2": {
-      "description": "Proposed solution: a board of agents that explains itself and asks first.",
-      "start": "what"
+      "description": "Enter Bo: the solution.",
+      "start": "story2"
     },
     "s3": {
-      "description": "Live demo: the working prototype, its key features and how it looks.",
-      "start": "demo"
+      "description": "Live demo: the office, and one decision.",
+      "start": "office"
     },
     "s4": {
-      "description": "Technical implementation: stack, APIs, data, models and proof.",
+      "description": "Technical implementation: architecture, code flow, stack and proof.",
       "start": "arch"
     },
     "s5": {
-      "description": "Impact and innovation.",
+      "description": "Impact and innovation, and the invitation to try it.",
       "start": "impact"
     }
   },
