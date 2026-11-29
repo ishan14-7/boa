@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Database, Download, FileSpreadsheet, FileText, Globe, Link2, Loader2, Lock, Search, Sparkles, StickyNote, Upload, Wand2, X } from "lucide-react";
 import { AgentAvatar, Logo } from "@/components/bits";
+import { ConnectorMark } from "@/components/connector-mark";
 import { KGGraph, type KGNode } from "@/components/graph/kg-graph";
 import { ThemeToggle } from "@/components/theme";
 import { api } from "@/lib/client";
@@ -221,7 +222,7 @@ function DataStep({ id, pack, research, sources, setSources, onChange, onNext }:
               const on = connected.has(c.id);
               return (
                 <button key={c.id} onClick={() => { setOpen(c); setVal(""); setErr(null); }} className={cn("flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition", on ? "border-leaf/50 bg-leaf-soft/50" : open === c ? "border-ink" : "border-line hover:border-ink-3")}>
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[11px] font-bold text-white" style={{ background: c.color }}>{c.mono}</span>
+                  <ConnectorMark id={c.id} mono={c.mono} color={c.color} size={32} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[12.5px] font-medium">{c.name}</span>
                     <span className="block text-[10.5px] text-ink-3">{on ? "Connected" : c.how === "sheet" || c.how === "db" ? "Live connect" : "Import export"}</span>
@@ -314,7 +315,7 @@ function ConnectDialog({ c, busy, val, setVal, err, onClose, onLive, onFile, onS
   return (
     <>
       <div className="flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-xl text-[12px] font-bold text-white" style={{ background: c.color }}>{c.mono}</span>
+        <ConnectorMark id={c.id} mono={c.mono} color={c.color} size={40} />
         <div className="flex-1">
           <h3 className="text-[16px] font-semibold">{c.name}</h3>
           <div className="text-[12px] text-ink-3">{c.how === "sheet" || c.how === "db" ? "Connects live, read-only" : "Import an export from the app"}</div>

@@ -8,12 +8,13 @@ import { Logo } from "@/components/bits";
 import { Pixel } from "@/components/pixel";
 import { AsciiBoa, BoaMascot, PixelMouse } from "@/components/mascot";
 import { ThemeToggle, useTheme } from "@/components/theme";
+import { ConnectorMark } from "@/components/connector-mark";
 import { cn } from "@/lib/format";
 import { CountUp, Eyebrow, Reveal, useSeen } from "./ui";
 
 export type Role = { id: string; name: string; role: string; group: string; color: string; duty: string };
 export type Demo = { id: string; name: string; tagline: string; agents: number; open: number; story: string };
-type Props = { roles: Role[]; demos: Demo[]; connectors: { name: string; mono: string; color: string }[]; yours: { id: string; name: string; agents: number }[] };
+type Props = { roles: Role[]; demos: Demo[]; connectors: { id: string; name: string; mono: string; color: string }[]; yours: { id: string; name: string; agents: number }[] };
 
 const GROUPS = ["Core", "Payables", "Receivables", "Tax & compliance", "Treasury", "Close & reporting", "Industry"];
 
@@ -117,10 +118,10 @@ function Hero({ roles }: { roles: Role[] }) {
 
 const FEED = [
   { who: "compute_auditor", text: "₹18.6L billed after the H100 node was shut down", tag: "Needs you", tone: "saffron" },
-  { who: "ap_matcher", text: "Packaging bill matches PO and receipt", tag: "Closed", tone: "leaf" },
-  { who: "tax_compliance", text: "₹11,520 GST credit held until supplier files", tag: "Acted under rule", tone: "teal" },
-  { who: "trade_scheme", text: "Distributor claimed 2,400 cases; sales show 1,650", tag: "Needs you", tone: "saffron" },
-  { who: "logistics_auditor", text: "Reefer surcharge not in contract: ₹6,500 disputed", tag: "Recovered", tone: "leaf" },
+  { who: "compute_auditor", text: "AWS p5 invoice matches what ran", tag: "Closed", tone: "leaf" },
+  { who: "tax_compliance", text: "₹1,51,200 GST credit at risk: supplier hasn’t filed", tag: "Needs you", tone: "saffron" },
+  { who: "compute_auditor", text: "₹39,200 E2E difference accepted under materiality rule", tag: "Accepted by rule", tone: "teal" },
+  { who: "ap_matcher", text: "₹9,91,200 bill sent twice: second payment blocked", tag: "Needs you", tone: "saffron" },
 ];
 
 /** A live-feeling picture of the app: desks on the left, results on the right. */
@@ -146,7 +147,7 @@ function ProductFrame({ roles }: { roles: Role[] }) {
           <div className="canvas-bg p-4 md:p-6">
             <div className="mx-auto mb-4 flex w-fit items-center gap-2.5 rounded-xl border-2 border-saffron bg-panel px-3 py-2 text-left">
               <Pixel role="you" size={34} mood="waiting" />
-              <div><div className="text-[12.5px] font-semibold">Your desk</div><div className="text-[11px] font-medium text-saffron">2 waiting for your OK</div></div>
+              <div><div className="text-[12.5px] font-semibold">Your desk</div><div className="text-[11px] font-medium text-saffron">5 waiting for your OK</div></div>
             </div>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {desk.map((r) => {
@@ -165,7 +166,7 @@ function ProductFrame({ roles }: { roles: Role[] }) {
           </div>
           <div className="hidden border-l border-line bg-panel p-4 md:block">
             <div className="grid grid-cols-3 gap-2 text-center">
-              {[["Need you", "2", "text-saffron"], ["Working", "3", ""], ["Recovered", "₹24.6L", "text-leaf"]].map(([l, v, c]) => (
+              {[["Need you", "5", "text-saffron"], ["Checked", "10", ""], ["Caught", "₹36.4L", "text-leaf"]].map(([l, v, c]) => (
                 <div key={l} className="rounded-lg border border-line py-1.5"><div className={cn("text-[14px] font-semibold", c)}>{v}</div><div className="text-[10px] text-ink-3">{l}</div></div>
               ))}
             </div>
@@ -205,7 +206,7 @@ function Connectors({ connectors }: { connectors: Props["connectors"] }) {
         <div className="marquee flex w-max">
           {list.map((c, i) => (
             <div key={i} className="flex w-56 shrink-0 items-center justify-center gap-2.5 border-r border-line py-5">
-              <span className="grid h-7 w-7 place-items-center rounded-md text-[10px] font-bold text-white" style={{ background: c.color }}>{c.mono}</span>
+              <ConnectorMark id={c.id} mono={c.mono} color={c.color} size={30} />
               <span className="text-[15px] font-medium text-ink-2">{c.name}</span>
             </div>
           ))}
@@ -228,7 +229,7 @@ function Statement() {
         </Reveal>
         <div className="mt-16 grid grid-cols-2 border-t border-line md:grid-cols-4">
           {[
-            { v: 2460000, f: (n: number) => `₹${(n / 100000).toFixed(1)}L`, l: "recovered across the two demo companies in one simulated month" },
+            { v: 4769610, f: (n: number) => `₹${(n / 100000).toFixed(1)}L`, l: "of billing errors caught across the two demo companies’ November books" },
             { v: 42, f: (n: number) => String(Math.round(n)), l: "finance roles to hire from, each with only the tools its seat needs" },
             { v: 11, f: (n: number) => String(Math.round(n)), l: "multiple-choice questions to onboard. No forms, no ambiguity" },
             { v: 100, f: (n: number) => `${Math.round(n)}%`, l: "of agent actions sealed in a tamper-proof audit log" },
@@ -254,15 +255,16 @@ function Bento() {
           <div>
             <Eyebrow>The team</Eyebrow>
             <h2 className="font-display mt-4 max-w-3xl text-[36px] leading-[1] md:text-[56px]">One team for every finance workflow.</h2>
+            <p className="mt-3 text-[13px] text-ink-3">Figures from the Sarvam AI demo books (simulated).</p>
           </div>
           <Link href="/onboard" className="flex items-center gap-1.5 rounded-full border border-line-2 bg-panel px-4 py-2 text-[14px] hover:border-ink">Build yours <ArrowRight className="h-4 w-4" /></Link>
         </Reveal>
         <div className="mt-12 grid gap-4 md:grid-cols-6">
           <BentoCard className="md:col-span-4" title="Payables" sub="Three-way match, duplicates, short-pays" art={<MatchArt />} />
           <BentoCard className="md:col-span-2" title="Tax & compliance" sub="GSTR-2B, TDS, MSME 45-day rule" art={<GstArt />} />
-          <BentoCard className="md:col-span-2" title="Receivables" sub="Usage vs invoice, collections" art={<BarsArt />} />
-          <BentoCard className="md:col-span-2" title="Treasury" sub="Bank recon, 13-week cash" art={<LineArt />} />
-          <BentoCard className="md:col-span-2" title="Close & reporting" sub="Checklists, budget vs actual" art={<CloseArt />} />
+          <BentoCard className="md:col-span-3" title="Receivables" sub="Usage vs invoice, collections" art={<BarsArt />} />
+          <BentoCard className="md:col-span-3" title="Treasury" sub="Bank recon, cash position" art={<LineArt />} />
+          <BentoCard className="md:col-span-6" title="Close & reporting" sub="Checklists, budget vs actual" art={<CloseArt />} />
         </div>
       </div>
     </section>
@@ -313,37 +315,95 @@ function GstArt() {
     </div>
   );
 }
+/** Usage vs invoice for Sarvam's API customers (Oct 2026), and receivables ageing, from the demo books. */
 function BarsArt() {
+  const rows = [
+    { c: "Meridian Bank", metered: 9050, billed: 8200, note: "₹5,10,000 not billed", bad: true },
+    { c: "Nimbus Telecom", metered: 2400, billed: 3000, note: "3,000M commitment", bad: false },
+    { c: "Swasthya Health", metered: 1260, billed: 1260, note: "matches", bad: false },
+  ];
+  const max = 9050;
+  const age = [["0–30", 12.56], ["31–60", 5.03], ["61–90", 2.02], ["90+", 0.84]] as const;
+  const total = age.reduce((a, [, v]) => a + v, 0);
   return (
-    <div className="flex h-32 w-full items-end gap-2">
-      {[62, 80, 54, 92, 70, 88].map((h, i) => (
-        <div key={i} className="flex flex-1 flex-col justify-end gap-1">
-          <div className="rounded-md bg-violet/20" style={{ height: `${h}%` }}><div className="h-full rounded-md bg-violet" style={{ height: `${i === 3 ? 78 : 100}%` }} /></div>
+    <div className="w-full space-y-3">
+      <div className="rounded-2xl border border-line bg-panel p-3.5">
+        <div className="mb-2 flex justify-between text-[11px] text-ink-3"><span>API usage · Oct 2026</span><span className="flex gap-3"><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-violet" />metered</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-violet/30" />invoiced</span></span></div>
+        <div className="space-y-2.5">
+          {rows.map((r) => (
+            <div key={r.c}>
+              <div className="flex justify-between text-[12px]"><span className="font-medium">{r.c}</span><span className={r.bad ? "font-medium text-rose" : "text-ink-3"}>{r.note}</span></div>
+              <div className="mt-1 space-y-0.5">
+                <div className="h-1.5 rounded-full bg-violet" style={{ width: `${(r.metered / max) * 100}%` }} />
+                <div className="h-1.5 rounded-full bg-violet/30" style={{ width: `${(r.billed / max) * 100}%` }} />
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+      </div>
+      <div>
+        <div className="mb-1 flex justify-between text-[11px] text-ink-3"><span>Receivables ageing</span><span>₹{total.toFixed(1)} Cr</span></div>
+        <div className="flex h-2 overflow-hidden rounded-full">
+          {age.map(([k, v], i) => <div key={k} style={{ width: `${(v / total) * 100}%`, background: ["#2f9e5b", "#e8b21b", "#e8771b", "#c8372d"][i] }} />)}
+        </div>
+        <div className="mt-1 flex justify-between text-[10.5px] text-ink-3">{age.map(([k, v]) => <span key={k}>{k}d · ₹{v} Cr</span>)}</div>
+      </div>
     </div>
   );
 }
+
+/** Sarvam's month-end cash (₹ crore) from the demo books; the April step is the ₹45 Cr raise. */
+const CASH: [string, number][] = [["Dec", 92.1], ["Jan", 88.9], ["Feb", 85.7], ["Mar", 78.7], ["Apr", 121.6], ["May", 118.6], ["Jun", 116.3], ["Jul", 114.5], ["Aug", 113.2], ["Sep", 109.4], ["Oct", 109.0], ["Nov", 110.6]];
 function LineArt() {
+  const W = 300, H = 120, lo = 70, hi = 130;
+  const x = (i: number) => 28 + (i / (CASH.length - 1)) * (W - 36);
+  const y = (v: number) => 8 + (1 - (v - lo) / (hi - lo)) * (H - 28);
+  const d = CASH.map(([, v], i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
   return (
-    <svg viewBox="0 0 200 90" className="h-32 w-full">
-      <defs><linearGradient id="la" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#5b47f5" stopOpacity="0.25" /><stop offset="1" stopColor="#5b47f5" stopOpacity="0" /></linearGradient></defs>
-      <path d="M0 70 L25 62 L50 66 L75 48 L100 52 L125 34 L150 40 L175 22 L200 26 L200 90 L0 90 Z" fill="url(#la)" />
-      <path d="M0 70 L25 62 L50 66 L75 48 L100 52 L125 34 L150 40 L175 22 L200 26" fill="none" stroke="#5b47f5" strokeWidth="2.5" />
-      <path d="M150 40 L175 30 L200 36" fill="none" stroke="#5b47f5" strokeDasharray="3 3" strokeWidth="1.5" opacity="0.6" />
-    </svg>
+    <div className="w-full space-y-3">
+      <div className="rounded-2xl border border-line bg-panel p-3.5">
+        <div className="flex items-baseline justify-between">
+          <div><div className="text-[11px] text-ink-3">Cash · month end</div><div className="text-[18px] font-semibold tabular-nums">₹110.6 Cr</div></div>
+          <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-[11px] text-leaf">+₹1.6 Cr in Nov</span>
+        </div>
+        <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 w-full">
+          <defs><linearGradient id="cash-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#5b47f5" stopOpacity="0.18" /><stop offset="1" stopColor="#5b47f5" stopOpacity="0" /></linearGradient></defs>
+          {[80, 100, 120].map((v) => (
+            <g key={v}><line x1={28} x2={W - 8} y1={y(v)} y2={y(v)} stroke="#e7e4dc" /><text x={0} y={y(v) + 3} fontSize={8.5} fill="#8b877d">{v}</text></g>
+          ))}
+          <path d={`${d} L${x(CASH.length - 1)} ${H - 20} L${x(0)} ${H - 20} Z`} fill="url(#cash-fill)" />
+          <path d={d} fill="none" stroke="#5b47f5" strokeWidth={2} strokeLinejoin="round" />
+          <circle cx={x(4)} cy={y(121.6)} r={3} fill="#5b47f5" />
+          <text x={x(4) + 5} y={y(121.6) - 5} fontSize={8.5} fill="#4b4943">₹45 Cr raise</text>
+          {CASH.map(([m], i) => (i % 2 === 0 ? <text key={m} x={x(i)} y={H - 6} fontSize={8.5} fill="#8b877d" textAnchor="middle">{m}</text> : null))}
+        </svg>
+      </div>
+      <div className="flex items-center gap-2 rounded-xl border border-line bg-panel px-3 py-2.5 text-[12px]">
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-leaf-soft text-leaf"><Check className="h-3 w-3" /></span>
+        <span className="flex-1">Bank statement reconciled against the books</span>
+        <span className="text-ink-3">daily</span>
+      </div>
+    </div>
   );
 }
+
 function CloseArt() {
+  const items: [string, string, boolean][] = [["Bank reconciled", "every line tied to an entry", true], ["Payables matched", "bills vs POs and receipts", true], ["GST input credit", "checked against GSTR-2B", true], ["Budget vs actual", "variances explained", false]];
   return (
-    <div className="w-full space-y-1.5 text-[12.5px]">
-      {[["Bank reconciled", 1], ["Accruals booked", 1], ["GST filed", 1], ["Board pack", 0]].map(([n, d]) => (
-        <div key={String(n)} className="flex items-center gap-2">
-          <span className={cn("grid h-4 w-4 place-items-center rounded border", d ? "border-ink bg-ink text-white" : "border-line-2")}>{d ? <Check className="h-3 w-3" /> : null}</span>
-          <span className={cn(d ? "text-ink-3 line-through" : "")}>{n}</span>
-        </div>
-      ))}
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full w-3/4 rounded-full bg-lime" /></div>
+    <div className="w-full">
+      <div className="grid gap-2 sm:grid-cols-4">
+        {items.map(([n, sub, d]) => (
+          <div key={n} className="flex items-start gap-2.5 rounded-xl border border-line bg-panel px-3 py-2.5 text-[12.5px]">
+            <span className={cn("mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border", d ? "border-ink bg-ink text-white" : "border-line-2")}>{d ? <Check className="h-3 w-3" /> : null}</span>
+            <span><span className="block font-medium">{n}</span><span className="block text-ink-3">{sub}</span></span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center gap-3 text-[11.5px] text-ink-3">
+        <span>November close</span>
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full w-3/4 rounded-full bg-lime" /></div>
+        <span>3 of 4 steps</span>
+      </div>
     </div>
   );
 }
@@ -383,11 +443,11 @@ function HowItWorks() {
 function Explain() {
   const { ref, seen } = useSeen<HTMLDivElement>();
   const hops = [
-    { icon: <Check className="h-3.5 w-3.5" />, c: "bg-ink", t: "Dispute ₹18,60,000 with Yotta", s: "Not supported by the contract" },
+    { icon: <Check className="h-3.5 w-3.5" />, c: "bg-ink", t: "Dispute ₹18,60,000 with Yotta", s: "120 hours billed after the node was shut down" },
     { icon: <Scale className="h-3.5 w-3.5" />, c: "bg-saffron", t: "Above every auto-limit", s: "So a person decides" },
     { icon: <FileText className="h-3.5 w-3.5" />, c: "bg-violet", t: "§4.2 · Termination ends billing", s: "“Charges stop when the Customer terminates the instance.”" },
-    { icon: <FileSpreadsheet className="h-3.5 w-3.5" />, c: "bg-teal", t: "Instance lifecycle", s: "Cluster controller DB · terminated 14 Nov, 02:10" },
-    { icon: <FileSpreadsheet className="h-3.5 w-3.5" />, c: "bg-teal", t: "Invoice line YTA-2611-L4", s: "gpu-invoice-lines.csv · row 5 · 840 h × ₹15,500" },
+    { icon: <FileSpreadsheet className="h-3.5 w-3.5" />, c: "bg-teal", t: "Instance lifecycle", s: "cluster-instance-lifecycle.csv · terminated 26 Nov, 600 h" },
+    { icon: <FileSpreadsheet className="h-3.5 w-3.5" />, c: "bg-teal", t: "Invoice line YTA-2611-L4", s: "gpu-invoice-lines.csv · row 3 · 720 h × ₹15,500" },
   ];
   return (
     <section id="trust" className="relative overflow-hidden bg-night py-24 text-white md:py-32">
@@ -415,8 +475,8 @@ function Explain() {
             ))}
           </ol>
           <div className="mt-6 rounded-xl bg-black/40 p-3 font-mono text-[11.5px] text-white/60">
-            <div className="text-white/35">line_id,invoice_no,provider,instance_id,gpus,hours,rate</div>
-            <div><span className="text-lime">YTA-2611-L4</span>,YTA/26-27/1148,Yotta,yta-h100-n17,8,840,15500</div>
+            <div className="text-white/35">Line ID,Invoice No,Provider,Node,GPUs,Billed Hours,Rate,Amount</div>
+            <div><span className="text-lime">YTA-2611-L4</span>,YTA/26-27/1148,Yotta Shakti Cloud,yta-h100-n17,8,720,15500,11160000</div>
           </div>
         </div>
       </div>
@@ -430,8 +490,8 @@ function Control() {
   const [choice, setChoice] = useState<null | "approve" | "yes_but" | "reject">(null);
   const log = useMemo(() => {
     const base = [
-      { who: "Trade Scheme Analyst", what: "Checked claim CLM-2611-07 against DMS sales", h: "9f2c…a41" },
-      { who: "Controls Lead", what: "Asked Rakesh to decide (₹93,750 above limit)", h: "1be0…77d" },
+      { who: "Trade Scheme Analyst", what: "Checked claim CLM-SKD-2611-07 against DMS sales", h: "9f2c…a41" },
+      { who: "Controls Lead", what: "Asked Rakesh to decide (₹63,750 above limit)", h: "1be0…77d" },
     ];
     if (choice === "approve") base.push({ who: "Rakesh", what: "Approved: credit 1,650 cases, reject 750", h: "c07a…e19" });
     if (choice === "yes_but") base.push({ who: "Rakesh", what: "Yes, but: allow 5% grace for van sales", h: "5d11…b02" }, { who: "Controls Lead", what: "Proposed rule: scheme claims get 5% grace", h: "e8a4…3c6" });
@@ -455,7 +515,7 @@ function Control() {
                 <div className="text-[17px] font-semibold">Credit note for 1,650 of 2,400 cases</div>
               </div>
             </div>
-            <p className="mt-3 text-[14px] text-ink-2">Shree Distributors claimed 2,400 cases on the monsoon scheme. DMS secondary sales show 1,650 sold to retailers.</p>
+            <p className="mt-3 text-[14px] text-ink-2">Shree Krishna Distributors, Surat claimed 2,400 cases on the winter ice-cream scheme at ₹85 a case. DMS secondary sales show 1,650 sold to retailers, so ₹63,750 isn’t supported.</p>
             <div className="mt-5 flex flex-wrap gap-2">
               <button onClick={() => setChoice("approve")} className={cn("flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-medium", choice === "approve" ? "bg-ink text-white" : "bg-lime text-lime-ink")}><Check className="h-4 w-4" /> Approve</button>
               <button onClick={() => setChoice("yes_but")} className={cn("flex items-center gap-1.5 rounded-full border px-4 py-2 text-[14px]", choice === "yes_but" ? "border-ink bg-ink text-white" : "border-line-2 hover:border-ink")}><MessageSquareQuote className="h-4 w-4" /> Yes, but…</button>

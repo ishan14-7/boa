@@ -17,6 +17,6 @@ export default async function Home() {
   const demos = list.filter((c) => c.id === "sarvam" || c.id === "amul").map((c) => ({ id: c.id, name: c.name, tagline: c.tagline ?? "", agents: c.agents, open: c.open, story: STORY[c.id] ?? "" }));
   const yours = list.filter((c) => !c.simulated && c.onboarded).map((c) => ({ id: c.id, name: c.name, agents: c.agents }));
   const roles = ARCHETYPES.map((a) => ({ id: a.id, name: a.name, role: a.role, group: a.group, color: a.color, duty: a.duty }));
-  const connectors = CONNECTORS.map((c) => ({ name: c.name, mono: c.mono, color: c.color }));
+  const connectors = CONNECTORS.map((c) => ({ id: c.id, name: c.name, mono: c.mono, color: c.color }));
   return <Landing roles={roles} demos={demos} connectors={connectors} yours={yours} />;
 }
