@@ -9,7 +9,8 @@
     "lint": "eslint",
     "eval": "tsx scripts/eval.ts",
     "samples": "tsx scripts/make-samples.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "demo": "next build && next start -p 3000"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
