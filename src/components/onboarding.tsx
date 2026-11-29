@@ -414,6 +414,16 @@ function InterviewStep({ id, pack, onChange, onBack, onNext }: { id: string; pac
           ))}
         </div>
         <span className="text-[12px] tabular-nums text-ink-3">{answered}/{qs.length}</span>
+        {!done && (
+          <button
+            onClick={async () => { if (pack && !answered) await autofill(); onNext(); }}
+            disabled={auto || busy}
+            title={pack ? "Fills the answers a typical company would give, then forms your team" : "Skip the rest of the questions"}
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-line px-3 py-1 text-[12px] text-ink-2 hover:border-ink-3 hover:text-ink disabled:opacity-40"
+          >
+            {auto ? <Loader2 className="h-3 w-3 animate-spin" /> : null} Skip to your team <ArrowRight className="h-3 w-3" />
+          </button>
+        )}
       </div>
       {pack && !done && (
         <button disabled={auto || busy} onClick={autofill} className="mt-3 flex items-center gap-1.5 rounded-full border border-saffron/50 bg-saffron-soft px-3 py-1 text-[12px]">
