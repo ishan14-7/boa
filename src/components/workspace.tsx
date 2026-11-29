@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BookCheck, ChevronDown, Cpu, Inbox, KanbanSquare, Loader2, Network, Plus, RotateCcw, ShieldCheck, Workflow } from "lucide-react";
 import { Logo } from "@/components/bits";
-import { Office } from "@/components/canvas/office";
+import { LiveOffice } from "@/components/canvas/live-office";
 import { CasePanel } from "@/components/case-panel";
 import { CommandPanel } from "@/components/command-panel";
 import { AgentPanel, Audit, Board, KnowledgeGraph, Rules } from "@/components/views";
@@ -100,7 +100,7 @@ export function Workspace({ id }: { id: string }) {
       <div className="flex min-h-0 flex-1">
         <main className="min-w-0 flex-1">
           {(tab === "canvas" || tab === "inbox") && (
-            <Office
+            <LiveOffice
               snap={snap}
               handoffs={handoffs}
               toast={toast}
