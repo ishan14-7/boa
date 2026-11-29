@@ -1,0 +1,19 @@
+{
+  "v": 5,
+  "createdOnFiles": { "v": 1, "at": "2026-11-29T10:00:00Z" },
+  "lists": "css",
+  "format": { "v": 1, "shared": ["project/deck.css"] },
+  "title": "boa — an autonomous finance team",
+  "order": ["cover", "problem", "leaks", "what", "demo", "canvas", "case", "gateway", "learn", "tech", "proof", "impact"],
+  "sections": {
+    "s1": { "description": "Problem statement: who faces it and why it matters.", "start": "cover" },
+    "s2": { "description": "Proposed solution: a board of agents that explains itself and asks first.", "start": "what" },
+    "s3": { "description": "Live demo: the working prototype and its key features.", "start": "demo" },
+    "s4": { "description": "Technical implementation: stack, APIs, data, models and proof.", "start": "tech" },
+    "s5": { "description": "Impact and innovation.", "start": "impact" }
+  },
+  "faces": {
+    "instrument-serif": { "family": "Instrument Serif", "href": "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" },
+    "inter": { "family": "Inter", "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" }
+  }
+}

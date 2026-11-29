@@ -4,6 +4,17 @@
 
 **Seats it fills:** payables reconciliation, revenue assurance, GST/TDS compliance, trade-scheme and procurement audit. A controls lead keeps the rulebook.
 
+## Caffeine Code submission (FinTech track)
+
+| Deliverable | Where |
+|---|---|
+| Live prototype (no login) | https://boa-lake.vercel.app — try `/c/amul`, `/c/sarvam`, `/onboard` |
+| Presentation deck (PDF) | [`deck/boa-deck.pdf`](deck/boa-deck.pdf), 12 slides mapped to the judging criteria |
+| Demo video | _to be added_ |
+| Code | this repository |
+
+The deck follows the five judging criteria in order: problem statement, proposed solution, live demo, technical implementation, impact and innovation. Slide sources are in [`deck/`](deck/); rebuild the PDF with `node deck/build-pdf.mjs` (needs Google Chrome).
+
 ## What it does
 
 | | |

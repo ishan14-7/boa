@@ -1,0 +1,24 @@
+<section id="gateway" class="dark" data-transition="fade">
+<p class="eyebrow">3 · Live demo · Guardrails</p>
+<h2>Agents propose. The gateway decides.</h2>
+<p class="lede" style="width: 1500px;">Permissions are enforced in code, not in a prompt. The model suggests; deterministic code does the money math, matching and checks.</p>
+<div class="row" style="margin-top: 52px; align-items: center; gap: 20px;">
+<div class="card rise" style="--i:0; width: 330px;"><x-icon name="Users" style="color:#F08A45; width:56px; height:56px;"></x-icon><h3 class="ct">An agent proposes an action</h3><p class="cb">Pay, hold, dispute, post, send.</p></div>
+<x-shape kind="arrow-right" style="width:56px; height:32px; background:#F08A45;"></x-shape>
+<div class="card rise" style="--i:1; width: 640px; border: 3px solid #E8702A; background:#1C1C1A;"><p class="tag" style="color:#F08A45;">GATEWAY · authorize()</p>
+<div class="col" style="gap:12px;">
+<p class="cb" style="font-size:30px; color:#F5F2EA;">Tool permissions for this role</p>
+<p class="cb" style="font-size:30px; color:#F5F2EA;">Money limits you set</p>
+<p class="cb" style="font-size:30px; color:#F5F2EA;">Maker is not the checker</p>
+<p class="cb" style="font-size:30px; color:#F5F2EA;">Every cited policy really exists</p>
+</div></div>
+<x-shape kind="arrow-right" style="width:56px; height:32px; background:#F08A45;"></x-shape>
+<div class="col" style="width: 470px; gap: 20px;">
+<div class="card rise" style="--i:2;"><h3 class="ct" style="color:#7FD1A0;">Allowed</h3><p class="cb">Waits for your OK, then logs.</p></div>
+<div class="card rise" style="--i:3;"><h3 class="ct" style="color:#F08A45;">Denied</h3><p class="cb">Blocked, and the attempt is logged too.</p></div>
+</div>
+</div>
+<p class="sim" style="width:1500px;">Every attempt, allowed or denied, lands in a SHA-256 hash-chained audit log. “Test the guardrails” shows agents being refused live.</p>
+<p class="pg"></p>
+<aside>Key point for a finance audience: an agent can never approve anything. Approval is a human action, and the gateway enforces it in code along with limits and maker-checker separation. Denied attempts are recorded as well, which is useful evidence in itself.</aside>
+</section>

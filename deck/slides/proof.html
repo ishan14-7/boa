@@ -1,0 +1,16 @@
+<section id="proof" data-transition="fade">
+<p class="eyebrow">4 · Technical implementation · Proof</p>
+<h2>Scored against a planted answer key.</h2>
+<div class="row" style="margin-top: 44px;">
+<div class="card grow rise" style="--i:0"><p class="big" style="font-size:96px;">24/24</p><p class="cb">checks pass in the deterministic eval.</p></div>
+<div class="card grow rise" style="--i:1"><p class="big" style="font-size:96px;">20</p><p class="cb">planted cases across both demo companies.</p></div>
+<div class="card grow rise" style="--i:2"><p class="big" style="font-size:96px;">0</p><p class="cb">approvals made by an agent. The audit chain verifies.</p></div>
+</div>
+<div class="row" style="margin-top: 28px;">
+<div class="card grow"><h3 class="ct" style="color:#2E7D52;">Real</h3><p class="cb">Connectors and column mapping. Reconciliation logic: GPU hours, 3-way match, GSTR-2B, scheme claims, fat/SNF, freight vs GPS. Gateway, maker-checker, hash-chained audit. Learning from corrections.</p></div>
+<div class="card grow"><h3 class="ct" style="color:#B84E0E;">Simulated</h3><p class="cb">Sarvam AI and Amul data and counterparties. Vendor emails, ledger postings and GSTR-2B downloads are drafted and logged, not sent.</p></div>
+</div>
+<p class="sim" style="width:1500px;">The score checks plumbing against an answer key written alongside the data. It does not measure model judgement.</p>
+<p class="pg"></p>
+<aside>Be upfront about what the eval is: it runs the real runtime on a throwaway database against planted cases, including the learning loop. It proves the plumbing and the guardrails, not model judgement. An optional flag reruns it with the model’s explanations.</aside>
+</section>
