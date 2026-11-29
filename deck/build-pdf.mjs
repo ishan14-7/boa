@@ -21,6 +21,13 @@ const IMAGES = {
   "62100b6dedac2770f15ed50e87434adc": "amul-rulebook.jpg",
   "9047560a917778550295940ccbec53bb": "amul-audit-trail.jpg",
   "5a373c05bc9b9649c2742bb0053426fa": "onboard.jpg",
+  // captured from the running app and site (see deck/assets)
+  "f6e42389fad57612decdb7f4a88a2dd8": "../../../deck/assets/site-hero.jpg",
+  "e0ffa7d61efbc0097f1c842c31eacdf4": "../../../deck/assets/site-mid.jpg",
+  "53b8512da2197e1fcc2d3b54427b1fde": "../../../deck/assets/app-office.jpg",
+  "c4c675c9136488ba1ee1fcd702cdc123": "../../../deck/assets/app-graph.jpg",
+  "6638d70f9df63071d09c2a4ec2acde39": "../../../deck/assets/app-board.jpg",
+  "59bef8bf1c38d5598eb800e1bbff03c2": "../../../docs/architecture.png",
 };
 
 const ICONS = {

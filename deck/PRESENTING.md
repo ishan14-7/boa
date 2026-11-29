@@ -13,11 +13,14 @@ Judging order: **problem → solution → live demo → technical → impact.** 
 | Time | Slide | Say | Do |
 |---|---|---|---|
 | 0:00–0:35 | **2 · Problem** | Intro script: "Every finance team spends its day asking one thing: do the numbers agree?…" | Slide 2, then slide 3 on "duplicate bills, overcharges, stuck tax credit" |
-| 0:35–1:05 | **4 · Solution** | "boa is a board of agents. It learns your company, forms the team it needs, finds money that is leaking, and **asks before it acts**." Point to the four cards. | Slide 4, then slide 5 |
-| 1:05–4:00 | **5 · Live demo** | See below | Switch to the browser |
-| 4:00–4:50 | **10 · Tech** | Stack, NIM model, deterministic code for money | Back to deck, slide 10 |
-| 4:50–5:15 | **11 · Proof** | "24 of 24 on planted cases. This proves the plumbing and the guardrails, not model judgement." | Slide 11 |
-| 5:15–5:35 | **12 · Impact** | Originality, practical value, impact, and the next step | Slide 12, finish on the link |
+| 0:35–1:00 | **4 · Solution** | "boa is a board of agents. It learns your company, forms the team it needs, finds money that is leaking, and **asks before it acts**." Point to the four cards. | Slide 4, then slide 5 |
+| 1:00–3:50 | **5 · Live demo** | See below | Switch to the browser. Slides 6–10 are the backup if the site fails. |
+| 3:50–4:25 | **11 · Architecture** | "Top to bottom: the controller and app, the runtime, then **one gateway** every write must pass, a hash-chained audit log, and a database. The model is dashed because it is optional." | Back to the deck, slide 11 |
+| 4:25–5:00 | **12–13 · Code** | Slide 12: "money math is plain arithmetic, no model." Slide 13: "the whole guardrail model fits on one screen." | Slides 12 and 13, 15 seconds each |
+| 5:00–5:25 | **14–15 · Tech and proof** | Stack and NIM model in one line. "24 of 24 on planted cases. It proves the plumbing, not model judgement." | Slides 14, 15 |
+| 5:25–5:45 | **16 · Impact** | Originality, practical value, impact, and the next step | Slide 16, finish on the link |
+
+Cut if you are short on time: slides 3, 9, 10 and 14 (the notes on each cover them in a sentence).
 
 ## The demo (about 3 minutes)
 

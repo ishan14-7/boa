@@ -1,0 +1,41 @@
+<section id="flow2" data-transition="fade">
+<p class="eyebrow">4 · Technical implementation · Code flow, guardrails and learning</p>
+<h2>Guardrails in code. Rules from corrections.</h2>
+<div class="row" style="margin-top: 36px; gap: 28px; align-items: flex-start;">
+<div class="code rise" style="--i:0; width: 816px;">
+<p class="file">gateway.ts · authorize()</p>
+<p class="ln" style="color:#9C988B;">// deny() logs the attempt, then throws</p>
+<p class="ln">if (tool === "approve")</p>
+<p class="ln" style="margin-left:32px;">await deny(<span style="color:#7FD1A0;">"agents can never approve"</span>);</p>
+<p class="ln">&nbsp;</p>
+<p class="ln">if (!tools.includes(tool))</p>
+<p class="ln" style="margin-left:32px;">await deny(<span style="color:#7FD1A0;">`no ${tool} tool for this role`</span>);</p>
+<p class="ln">&nbsp;</p>
+<p class="ln">if (amount &gt; limit &amp;&amp; !approvalId &amp;&amp; !policyId)</p>
+<p class="ln" style="margin-left:32px;">await deny(<span style="color:#7FD1A0;">"above the limit, needs approval"</span>);</p>
+<p class="ln">&nbsp;</p>
+<p class="ln">if (cited &amp;&amp; p.status !== "APPROVED")</p>
+<p class="ln" style="margin-left:32px;">await deny(<span style="color:#7FD1A0;">`policy ${cited} is not approved`</span>);</p>
+<p class="ln">&nbsp;</p>
+<p class="ln">await audit(companyId, actor.id, tool, target);</p>
+</div>
+<div class="col" style="width: 816px; gap: 24px;">
+<div class="code rise" style="--i:1;">
+<p class="file">audit.ts · hash chain</p>
+<p class="ln">hash = sha256(prev | actor | action | payload)</p>
+<p class="ln">UNIQUE (company_id, prev_hash)  <span style="color:#9C988B;">-- no forks</span></p>
+<p class="ln">CREATE TRIGGER audit_no_update</p>
+<p class="ln" style="margin-left:32px;">BEFORE UPDATE ... RAISE(ABORT, 'append-only');</p>
+</div>
+<div class="code rise" style="--i:2;">
+<p class="file">runtime.ts · maybeLearn()</p>
+<p class="ln">const cs = past.filter(c =&gt; c.type === type);</p>
+<p class="ln">if (cs.length &lt; 2) return; <span style="color:#9C988B;">// needs a pattern</span></p>
+<p class="ln">await authorize(co, "propose_policy", id);</p>
+<p class="ln" style="color:#9C988B;">// PROPOSED. You approve it, then it is used.</p>
+</div>
+</div>
+</div>
+<p class="pg"></p>
+<aside>Left: the whole guardrail model fits on one screen. Every write goes through authorize(); the order of checks is tool permission, human-only approval, money limits, then policy citations, and a refusal is itself recorded. Top right: each audit entry hashes the one before it, and database triggers block updates and deletes. Bottom right: learning is deliberately conservative. Two matching corrections produce a proposed rule, which still needs a human approval before it can be cited.</aside>
+</section>

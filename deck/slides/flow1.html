@@ -1,0 +1,46 @@
+<section id="flow1" class="dark" data-transition="fade">
+<p class="eyebrow">4 · Technical implementation · Code flow, one case</p>
+<h2>From a new record to a decision.</h2>
+<div class="row" style="margin-top: 36px; align-items: center; gap: 14px;">
+<p class="chip rise" style="--i:0; background:#1C1C1A; border-color:#34332E; color:#F5F2EA;">New record</p>
+<x-shape kind="arrow-right" style="width:36px; height:24px; background:#F08A45;"></x-shape>
+<p class="chip rise" style="--i:1; background:#1C1C1A; border-color:#34332E; color:#F5F2EA;">detect() opens a case</p>
+<x-shape kind="arrow-right" style="width:36px; height:24px; background:#F08A45;"></x-shape>
+<p class="chip rise" style="--i:2; background:#1C1C1A; border-color:#34332E; color:#F5F2EA;">Agents in sequence</p>
+<x-shape kind="arrow-right" style="width:36px; height:24px; background:#F08A45;"></x-shape>
+<p class="chip rise" style="--i:3; background:#1C1C1A; border-color:#34332E; color:#F5F2EA;">check() computes</p>
+<x-shape kind="arrow-right" style="width:36px; height:24px; background:#F08A45;"></x-shape>
+<p class="chip hot rise" style="--i:4;">You decide</p>
+</div>
+<div class="row" style="margin-top: 32px; gap: 32px; align-items: flex-start;">
+<div class="code rise" style="--i:5; width: 816px; background:#1C1C1A; border: 2px solid #34332E;">
+<p class="file">domain/checks.ts · scheme claim</p>
+<p class="ln">const supported = Math.min(claimed, sold);</p>
+<p class="ln">const excess = claimed - supported;</p>
+<p class="ln">const impact = excess * rate;</p>
+<p class="ln">const clean = excess &lt;= 0;</p>
+<p class="ln">&nbsp;</p>
+<p class="ln">return {</p>
+<p class="ln" style="margin-left:32px;">headline: <span style="color:#7FD1A0;">`${excess} not supported`</span>,</p>
+<p class="ln" style="margin-left:32px;">trusted: <span style="color:#7FD1A0;">"DMS sales beat the claim"</span>,</p>
+<p class="ln" style="margin-left:32px;">rows, citations, impact,</p>
+<p class="ln">};</p>
+</div>
+<div class="code rise" style="--i:6; width: 816px; background:#1C1C1A; border: 2px solid #34332E;">
+<p class="file">runtime.ts · pump()</p>
+<p class="ln">const key = `wi:${wi.id}`;</p>
+<p class="ln">if (!(await lease(key, 30000))) return;</p>
+<p class="ln">try {</p>
+<p class="ln" style="margin-left:32px;">await advance(fresh); <span style="color:#9C988B;">// next stage</span></p>
+<p class="ln">} finally {</p>
+<p class="ln" style="margin-left:32px;">await release(key);</p>
+<p class="ln">}</p>
+<p class="ln">&nbsp;</p>
+<p class="ln" style="color:#9C988B;">// scheme_claim: steward → trade_scheme</p>
+<p class="ln" style="color:#9C988B;">//   → controls_lead → credit_controller</p>
+</div>
+</div>
+<div class="card rise" style="--i:7; margin-top: 28px; flex-direction:row; align-items:center; gap:28px; padding: 24px 36px;"><x-icon name="Lock" style="color:#F08A45; width:48px; height:48px;"></x-icon><p class="body" style="color:#F5F2EA; font-size:30px;">The model is never in this path. It writes the explanation after the numbers are fixed.</p></div>
+<p class="pg"></p>
+<aside>Left: the money math for a distributor scheme claim is plain arithmetic. Supported equals the smaller of claimed and sold, and the excess times the rate is the impact. No model is involved. Right: the runtime takes a lease on a case before advancing it, so two serverless instances never work the same case. The comments show the pipeline of roles a scheme claim passes through.</aside>
+</section>

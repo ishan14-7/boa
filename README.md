@@ -9,8 +9,9 @@
 | Deliverable | Where |
 |---|---|
 | Live prototype (no login) | https://boa-lake.vercel.app — try `/c/amul`, `/c/sarvam`, `/onboard` |
-| Presentation deck (PDF) | [`deck/boa-deck.pdf`](deck/boa-deck.pdf), 12 slides mapped to the judging criteria |
+| Presentation deck (PDF) | [`deck/boa-deck.pdf`](deck/boa-deck.pdf), 16 slides mapped to the judging criteria |
 | Demo video (55s) | [`deck/boa-demo.mp4`](deck/boa-demo.mp4), silent cut in [`deck/boa-demo-silent.mp4`](deck/boa-demo-silent.mp4) |
+| Architecture diagram (editable Excalidraw + PNG) | [`docs/architecture.excalidraw`](docs/architecture.excalidraw), [`docs/architecture.png`](docs/architecture.png) |
 | Presenter guide and judge Q&A | [`deck/PRESENTING.md`](deck/PRESENTING.md) |
 | Code | this repository |
 
